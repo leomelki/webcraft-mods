@@ -1,11 +1,11 @@
 # WebCraft Mods
 
-Choose a package for your version of WebCraft. Each mod has its own source folder and version.
+Every package targets WebCraft 26.4.1. Open **Mods → Discover** to browse the collection or [download individual packages](https://github.com/leomelki/webcraft-mods/releases/latest).
 
 | WebCraft | Mod | Package |
 | --- | --- | --- |
 | 26.4.1 | [Solar Client](docs/solar-client/) | `solar_client.wcmod` |
-| 26.3 | [Steady View](mods/steady/) | `steady.webmc.zip` |
+| 26.4.1 | [Steady View](mods/steady/) | `steady.wcmod` |
 
 ## Try Solar Client
 
@@ -15,14 +15,9 @@ Open the [installation and controls guide](docs/solar-client/). Press **Right Sh
 
 ## Try Steady View
 
-[Download Steady View](https://github.com/leomelki/webcraft-mods/releases/latest/download/steady.webmc.zip) or [read its two files](mods/steady).
+Install **Steady View** from Discover. Sprint, then walk. The field of view stays steady. Increase **Movement zoom** to restore some or all of the usual effect.
 
-1. In WebCraft 26.3 open **Mods → Import ZIP**. Pick the individual `.webmc.zip` asset from [Releases](https://github.com/leomelki/webcraft-mods/releases).
-2. Review the files. Mods can change the game and your saves. Install only code you trust.
-3. Choose **Trust and import**, then **Build & test**. Choose **Play** and switch between walking and sprinting. The camera should keep the same field of view.
-4. To compare, open **Installed**, switch Steady View off and build again.
-
-Steady View changes only the client. The game still uses your chosen field of view. The hook returns a neutral multiplier when movement would change it.
+For WebCraft 26.3 use the [archived Steady View ZIP](https://github.com/leomelki/webcraft-mods/releases/download/v1.0.0/steady.webmc.zip).
 
 ## Build locally
 
@@ -35,9 +30,9 @@ python3 -B -m unittest discover -s tools
 python3 -B tools/catalog.py
 ```
 
-Open `dist/` for the individual packages, generated catalogs and SHA-256 checksums. On Linux run `(cd dist && sha256sum --check SHA256SUMS)` to check the files. Use a fresh output directory with `--output` if an old build contains packages you removed.
+Open `dist/` for the individual packages, generated catalog and SHA-256 checksums. On Linux run `(cd dist && sha256sum --check SHA256SUMS)` to check the files. Use a fresh output directory with `--output` if an old build contains packages you removed.
 
-The builder writes the 26.4.1 index to `catalog.json` and keeps the 26.3 entries in `catalog-26.3.json` when both versions are present.
+Every merge to main builds the complete collection. CI publishes the verified packages and one Discover index. The game checks new releases independently before deployment. An unsuccessful check leaves the previous catalog in place.
 
 ## Contribute
 

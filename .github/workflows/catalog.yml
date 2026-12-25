@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -33,7 +32,7 @@ jobs:
       - run: python3 -B -m unittest discover -s tools
       - name: Validate and build
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ -n "$BASE" ]]; then
             python3 -B tools/catalog.py --base "$BASE"
@@ -41,11 +40,6 @@ jobs:
             python3 -B tools/catalog.py
           fi
           (cd dist && sha256sum --check SHA256SUMS)
-      - name: Require a stable tag on main
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          git merge-base --is-ancestor HEAD origin/main
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: mod-packages
@@ -56,7 +50,7 @@ jobs:
   release:
     name: Publish catalog
     needs: verify
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -72,6 +66,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist && sha256sum --check SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" dist/*.webmc.zip dist/*.wcmod dist/catalog*.json dist/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "WebCraft Mods $GITHUB_REF_NAME" \
-            --notes 'Choose .wcmod for WebCraft 26.4.1 or .webmc.zip for 26.3. Review the files in Mods before installing.'
+          # A delayed run must never promote an older snapshot over a newer merge.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$head" == "$GITHUB_SHA" ]] || exit 0
+          tag="v2.0.$GITHUB_RUN_NUMBER"
+          gh release create "$tag" dist/*.wcmod dist/catalog.json dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "WebCraft Mods $tag" \
+            --notes 'For WebCraft 26.4.1. Review packages before installing. Discover updates after game verification.'

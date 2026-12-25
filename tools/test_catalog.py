@@ -22,23 +22,23 @@ class PackageTests(unittest.TestCase):
         self.index.write_text(json.dumps([self.record]))
         self.manifest = self.mod / "mod.json"
         self.manifest.write_text(json.dumps({
-            "api": 1, "game": "26.3", "id": "example", "name": "Example",
-            "version": "1.0.0", "scope": "client", "description": "A test.",
-            "mixins": [{"target": "client.movementFov", "kind": "modify", "handler": "apply"}]
+            "game": "26.4.1", "id": "example", "name": "Example", "version": "1.0.0",
+            "authors": ["Contributor"], "license": "MIT", "description": "A test."
         }))
-        self.source = self.mod / "client.ts"
+        self.source = self.mod / "src/client/mod.ts"
+        self.source.parent.mkdir(parents=True)
         self.source.write_text("throw Error('This file is data');")
 
     def test_reproducible_archive_and_digest(self):
         files = build(self.root)
         self.assertEqual(files, build(self.root))
-        data = files["example.webmc.zip"]
+        data = files["example.wcmod"]
         item = json.loads(files["catalog.json"])["items"][0]
         self.assertEqual(item["sha256"], hashlib.sha256(data).hexdigest())
         self.assertEqual(item["size"], len(data))
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            self.assertEqual(archive.namelist(), ["LICENSE.txt", "client.ts", "mod.json"])
-            self.assertEqual(archive.read("client.ts"), self.source.read_bytes())
+            self.assertEqual(archive.namelist(), ["LICENSE.txt", "mod.json", "src/client/mod.ts"])
+            self.assertEqual(archive.read("src/client/mod.ts"), self.source.read_bytes())
 
     def test_duplicate_and_unsafe_records(self):
         for entries in [[self.record] * 2, [dict(self.record, id="../example")],
@@ -53,9 +53,9 @@ class PackageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 version(value)
 
-    def test_missing_handler(self):
+    def test_missing_entry(self):
         self.source.unlink()
-        with self.assertRaisesRegex(ValueError, "handler"):
+        with self.assertRaisesRegex(ValueError, "entry"):
             build(self.root)
 
     def test_ambiguous_json(self):
@@ -106,26 +106,21 @@ class PackageTests(unittest.TestCase):
         self.index.write_text(json.dumps([dict(self.record, id="hud"), self.record]))
         return client
 
-    def test_separate_game_catalogs(self):
-        legacy = build(self.root)
+    def test_all_mods_in_discover(self):
         client = self.add_client()
         font = client / "assets/hud/font.woff2"
         font.parent.mkdir(parents=True)
         font.write_bytes(b"\xff\x00")
         files = build(self.root)
-        self.assertEqual(files, build(self.root))
-        self.assertEqual(files["example.webmc.zip"], legacy["example.webmc.zip"])
-        self.assertEqual(files["catalog-26.3.json"], legacy["catalog.json"])
         index = json.loads(files["catalog.json"])
         self.assertEqual(index["game"], "26.4.1")
-        item, = index["items"]
-        data = files["hud.wcmod"]
-        self.assertEqual(item["id"], "hud")
-        self.assertEqual(item["size"], len(data))
-        self.assertEqual(item["sha256"], hashlib.sha256(data).hexdigest())
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        self.assertEqual([item["id"] for item in index["items"]], ["hud", "example"])
+        for item in index["items"]:
+            data = files[item["id"] + ".wcmod"]
+            self.assertEqual(item["size"], len(data))
+            self.assertEqual(item["sha256"], hashlib.sha256(data).hexdigest())
+        with zipfile.ZipFile(io.BytesIO(files["hud.wcmod"])) as archive:
             self.assertEqual(archive.read("assets/hud/font.woff2"), font.read_bytes())
-            self.assertEqual(archive.read("LICENSE.txt"), (self.root / "LICENSE").read_bytes())
 
     def test_client_requires_own_namespace_and_entry(self):
         client = self.add_client()
@@ -141,9 +136,7 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "entry point"):
             build(self.root)
 
-    def test_legacy_rejects_client_tree(self):
-        nested = self.mod / "src/client/mod.ts"
-        nested.parent.mkdir(parents=True)
-        nested.write_bytes(b"")
-        with self.assertRaisesRegex(ValueError, "unsupported"):
+    def test_wrong_game_blocks_publication(self):
+        self.manifest.write_text(self.manifest.read_text().replace("26.4.1", "26.3"))
+        with self.assertRaisesRegex(ValueError, "expected WebCraft"):
             build(self.root)

@@ -1,12 +1,11 @@
 {
-  "api": 1,
-  "game": "26.3",
   "id": "steady",
+  "version": "3.0.1",
+  "game": "26.4.1",
   "name": "Steady View",
-  "version": "1.0.0",
-  "scope": "client",
   "description": "Keep your field of view steady when you sprint or slow down.",
-  "mixins": [
-    { "target": "client.movementFov", "kind": "modify", "handler": "steady" }
-  ]
+  "authors": [
+    "WebCraft"
+  ],
+  "license": "MIT"
 }
