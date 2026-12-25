@@ -1,11 +1,11 @@
 # WebCraft Mods
 
-Every package targets WebCraft 26.4.1. Open **Mods → Discover** to browse the collection or [download individual packages](https://github.com/leomelki/webcraft-mods/releases/latest).
+Open **Mods ? Discover** in WebCraft 26.4.1 or [download the packages](https://github.com/leomelki/webcraft-mods/releases/latest). Open **Files → Packages** in Studio to import a `.wcmod` file. Review its code before installing.
 
-| WebCraft | Mod | Package |
-| --- | --- | --- |
-| 26.4.1 | [Solar Client](docs/solar-client/) | `solar_client.wcmod` |
-| 26.4.1 | [Steady View](mods/steady/) | `steady.wcmod` |
+| Mod | Package |
+| --- | --- |
+| [Solar Client](docs/solar-client/) | `solar_client.wcmod` |
+| [Steady View](mods/steady/) | `steady.wcmod` |
 
 ## Try Solar Client
 
@@ -15,9 +15,7 @@ Open the [installation and controls guide](docs/solar-client/). Press **Right Sh
 
 ## Try Steady View
 
-Install **Steady View** from Discover. Sprint, then walk. The field of view stays steady. Increase **Movement zoom** to restore some or all of the usual effect.
-
-For WebCraft 26.3 use the [archived Steady View ZIP](https://github.com/leomelki/webcraft-mods/releases/download/v1.0.0/steady.webmc.zip).
+Enable **Steady View**. Sprint, then walk. The field of view stays steady. Increase **Movement zoom** to restore some or all of the usual effect.
 
 ## Build locally
 
@@ -32,7 +30,7 @@ python3 -B tools/catalog.py
 
 Open `dist/` for the individual packages, generated catalog and SHA-256 checksums. On Linux run `(cd dist && sha256sum --check SHA256SUMS)` to check the files. Use a fresh output directory with `--output` if an old build contains packages you removed.
 
-Every merge to main builds the complete collection. CI publishes the verified packages and one Discover index. The game reads [the current index](https://raw.githubusercontent.com/leomelki/webcraft-mods/discover/26.4.1/index.json) when players open Discover. A new game build is unnecessary. GitHub and browser caches can take a few minutes to refresh.
+Every merge to main builds the complete collection. CI publishes the verified packages, checksums and [Discover index](https://raw.githubusercontent.com/leomelki/webcraft-mods/discover/26.4.1/index.json). The index is identical to the release catalog. Reopen Mods to pick up changes after the browser and GitHub caches refresh.
 
 ## Contribute
 

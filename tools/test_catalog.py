@@ -137,8 +137,18 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "entry point"):
             build(self.root)
 
+    def test_current_packages_only(self):
+        files = build(self.root)
+        self.assertEqual(set(files), {"example.wcmod", "catalog.json", "SHA256SUMS"})
+        item, = json.loads(files["catalog.json"])["items"]
+        self.assertEqual((item["name"], item["description"], item["side"]), ("Example", "A test.", "client"))
+        self.assertNotIn("iconSha256", item)
+        (self.mod / "icon.png").write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "invalid PNG"):
+            build(self.root)
+
     def test_wrong_game_blocks_publication(self):
-        self.manifest.write_text(self.manifest.read_text().replace("26.4.1", "26.3"))
+        self.manifest.write_text(json.dumps({**json.loads(self.manifest.read_bytes()), "game": "0.0.0"}))
         with self.assertRaisesRegex(ValueError, "expected WebCraft"):
             build(self.root)
 
@@ -148,9 +158,10 @@ class PackageTests(unittest.TestCase):
         site = self.root / "site"
         prepare(self.root, site)
         folder = site / "26.4.1"
+        self.assertEqual((folder / "index.json").read_bytes(), (self.root / "catalog.json").read_bytes())
         index = json.loads((folder / "index.json").read_bytes())
         self.assertEqual((index["game"], index["schema"]), ("26.4.1", 1))
-        self.assertEqual([m["id"] for m in index["items"]], ["steady", "solar_client"])
+        self.assertEqual({m["id"] for m in index["items"]}, {p.stem for p in self.root.glob("*.wcmod")})
         for item in index["items"]:
             data = (folder / "packages" / (item["sha256"] + ".wcmod")).read_bytes()
             self.assertEqual(data, (self.root / (item["id"] + ".wcmod")).read_bytes())

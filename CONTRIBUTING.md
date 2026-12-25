@@ -10,7 +10,7 @@
 
 ## Files and review
 
-- Place resources under `assets/<id>/` or `data/<id>/`. Use LF for text. Each file may be up to 2 MiB. Keep each package within 8 MiB uncompressed and 1,024 files including its license.
+- Place resources under `assets/<id>/` or in an `assets/` directory inside `src/client/`. Use LF for text. Each file may be up to 2 MiB. Keep each package within 8 MiB uncompressed and 1,024 files including its license.
 - Submit source files. Keep generated archives, build dependencies, credentials, game sources and third-party assets without redistribution permission out of the repo. The builder adds `LICENSE.txt` to every package.
 - Keep a change focused on one mod. Explain dependencies, conflicts, world changes and any network behavior. Submit your own code under MIT. Include the license and origin of any redistributable third-party fonts. Keep screenshots outside the mod folder.
 - CI checks structure, versions and archive creation without loading handlers. Only Studio can verify targets against the game and exercise behavior. Maintainers review every file and test changes before recommending a package.

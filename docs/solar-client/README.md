@@ -43,7 +43,7 @@ If another mod uses the same keys, change the bindings or disable the overlappin
 
 Solar saves settings, profiles and waypoints in mod storage. It adds no blocks, items or server rules. The optional **Auto Text Hot Key** sends your configured message through game chat when you press its shortcut. It skips empty messages and slash commands. The mod uses no external service.
 
-To remove the interface, disable Solar Client in **Mods** and rebuild. The 26.3 ZIP packages in this collection use an older API and cannot be combined with this mod.
+To remove the interface, disable Solar Client in **Mods** and rebuild.
 
 ## Source and credits
 
