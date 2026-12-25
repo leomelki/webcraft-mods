@@ -17,4 +17,6 @@
 
 ## Publication
 
-Review code, asset licenses and gameplay before merging. Each push to main automatically publishes the verified 26.4.1 packages, catalog and checksums under a new collection tag. Pull requests and manual runs only build test artifacts. Discover updates after WebCraft validates and deploys the release. Fix mistakes with a new package version and merge. Keep existing releases available.
+Review code, asset licenses and gameplay before merging. Each push to main automatically publishes the verified 26.4.1 packages, catalog and checksums under a new collection tag. Pull requests and manual runs only build test artifacts. CI also publishes the browser feed in one fast-forward push to the generated `discover` branch. Only the release job writes this branch. Protect both main and discover from unreviewed changes. Keep previous files under `26.4.1/packages/` so cached listings can still download exactly the reviewed bytes. To withdraw a package remove its folder and catalog entry on main. Existing installs are unaffected.
+
+Check the feed locally with `python3 -B tools/discover.py dist site` after building into a clean dist directory. Keep generated files out of main. Fix mistakes with a new package version and merge. Keep existing releases available.

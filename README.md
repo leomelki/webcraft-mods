@@ -32,7 +32,7 @@ python3 -B tools/catalog.py
 
 Open `dist/` for the individual packages, generated catalog and SHA-256 checksums. On Linux run `(cd dist && sha256sum --check SHA256SUMS)` to check the files. Use a fresh output directory with `--output` if an old build contains packages you removed.
 
-Every merge to main builds the complete collection. CI publishes the verified packages and one Discover index. The game checks new releases independently before deployment. An unsuccessful check leaves the previous catalog in place.
+Every merge to main builds the complete collection. CI publishes the verified packages and one Discover index. The game reads [the current index](https://raw.githubusercontent.com/leomelki/webcraft-mods/discover/26.4.1/index.json) when players open Discover. A new game build is unnecessary. GitHub and browser caches can take a few minutes to refresh.
 
 ## Contribute
 
