@@ -9,6 +9,7 @@ import subprocess
 import sys
 import zipfile
 
+GAME = "26.4.1"
 ROOT = Path(__file__).resolve().parents[1]
 ID = re.compile(r"[a-z][a-z0-9_]{0,47}")
 RESERVED = {"studio", "auth", "account", "accounts", "login", "microsoft", "node_modules",
@@ -51,9 +52,8 @@ CLIENT_ASSET = re.compile(r"assets/([a-z][a-z0-9_]{0,47})/(?:[a-z0-9_-]+/)*[a-z0
 
 
 def check_client(mod, key, files):
-    require(isinstance(mod, dict) and mod.get("game") == "26.4.1", f"{key}: expected WebCraft 26.4.1")
-    require(mod.get("id") == key,
-            f"{key}: expected folder ID")
+    require(isinstance(mod, dict) and mod.get("game") == GAME, f"{key}: expected WebCraft {GAME}")
+    require(mod.get("id") == key, f"{key}: expected folder ID")
     require(mod.keys() == {"id", "game", "version", "name", "description", "authors", "license"}
             and mod["license"] == "MIT", f"{key}: invalid client manifest")
     version(mod["version"])
@@ -102,7 +102,7 @@ def package(folder, license_text):
         if path.suffix not in BINARY:
             data.decode("utf-8")
             require(b"\r" not in data, f"{key}: use LF line endings for {name}")
-        if path.suffix in (".json", ".mcmeta"):
+        if path.suffix == ".json":
             strict_json(data)
         files[name] = data
     require("mod.json" in files, f"{key}: missing mod.json")
@@ -112,6 +112,11 @@ def package(folder, license_text):
              if not name.startswith("tests/") and name != "DEVELOPMENT.md"}
     if key == "solar_client":
         optimize_solar(files)
+    icon = files.get("icon.png")
+    if icon is not None:
+        require(45 <= len(icon) <= 65536 and icon.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+                and all(0 < int.from_bytes(icon[i:i+4], "big") <= 512 for i in (16, 20)),
+                f"{key}: invalid PNG icon")
     output = io.BytesIO()
     # Fix entry metadata and ordering for reproducible builds.
     with zipfile.ZipFile(output, "w", allowZip64=False) as archive:
@@ -121,7 +126,7 @@ def package(folder, license_text):
             info.external_attr = 0o100644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
-    return mod, output.getvalue()
+    return mod, output.getvalue(), icon
 
 
 def build(root=ROOT, base=None):
@@ -144,16 +149,20 @@ def build(root=ROOT, base=None):
                 and all(label(v, 64) for v in record.values()), "Expected id, author and category")
         key = record["id"]
         require(key in folders, f"Missing or duplicate folder for {key}")
-        mod, data = package(folders.pop(key), license_text)
+        mod, data, icon = package(folders.pop(key), license_text)
         if base:
             check_version(root, base, key, mod["version"])
         assets[key + ".wcmod"] = data
-        items.append({**record, "version": mod["version"], "size": len(data),
-                      "sha256": hashlib.sha256(data).hexdigest()})
+        item = {**record, "name": mod["name"], "description": mod["description"], "side": "client",
+                "version": mod["version"], "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        if icon is not None:
+            item["iconSha256"] = hashlib.sha256(icon).hexdigest()
+        items.append(item)
     require(not folders, f"Unlisted mods: {sorted(folders)}")
     require(sum(item["size"] for item in items) <= 8 << 20, "Catalog exceeds 8 MiB")
-    index = {"schema": 1, "game": "26.4.1", "license": "MIT", "items": items}
-    assets["catalog.json"] = (json.dumps(index, indent=2, ensure_ascii=False) + "\n").encode()
+    index = {"schema": 1, "game": GAME, "license": "MIT", "items": items}
+    assets["catalog.json"] = (json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    require(len(assets["catalog.json"]) <= 256 << 10, "Catalog index exceeds 256 KiB")
     assets["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
                                     for name, data in sorted(assets.items())).encode()
     return assets

@@ -136,7 +136,17 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "entry point"):
             build(self.root)
 
+    def test_current_packages_only(self):
+        files = build(self.root)
+        self.assertEqual(set(files), {"example.wcmod", "catalog.json", "SHA256SUMS"})
+        item, = json.loads(files["catalog.json"])["items"]
+        self.assertEqual((item["name"], item["description"], item["side"]), ("Example", "A test.", "client"))
+        self.assertNotIn("iconSha256", item)
+        (self.mod / "icon.png").write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "invalid PNG"):
+            build(self.root)
+
     def test_wrong_game_blocks_publication(self):
-        self.manifest.write_text(self.manifest.read_text().replace("26.4.1", "26.3"))
+        self.manifest.write_text(json.dumps({**json.loads(self.manifest.read_bytes()), "game": "0.0.0"}))
         with self.assertRaisesRegex(ValueError, "expected WebCraft"):
             build(self.root)

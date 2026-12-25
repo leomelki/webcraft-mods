@@ -72,4 +72,4 @@ jobs:
           tag="v2.0.$GITHUB_RUN_NUMBER"
           gh release create "$tag" dist/*.wcmod dist/catalog.json dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "WebCraft Mods $tag" \
-            --notes 'For WebCraft 26.4.1. Review packages before installing. Discover updates after game verification.'
+            --notes 'For WebCraft 26.4.1. Review packages before installing.'
