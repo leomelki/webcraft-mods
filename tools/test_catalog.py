@@ -7,6 +7,7 @@ import unittest
 import zipfile
 
 from catalog import build, version
+from discover import prepare
 
 
 class PackageTests(unittest.TestCase):
@@ -150,3 +151,25 @@ class PackageTests(unittest.TestCase):
         self.manifest.write_text(json.dumps({**json.loads(self.manifest.read_bytes()), "game": "0.0.0"}))
         with self.assertRaisesRegex(ValueError, "expected WebCraft"):
             build(self.root)
+
+    def test_browser_feed_matches_release_and_rejects_tampering(self):
+        for name, data in build().items():
+            (self.root / name).write_bytes(data)
+        site = self.root / "site"
+        prepare(self.root, site)
+        folder = site / "26.4.1"
+        self.assertEqual((folder / "index.json").read_bytes(), (self.root / "catalog.json").read_bytes())
+        index = json.loads((folder / "index.json").read_bytes())
+        self.assertEqual((index["game"], index["schema"]), ("26.4.1", 1))
+        self.assertEqual({m["id"] for m in index["items"]}, {p.stem for p in self.root.glob("*.wcmod")})
+        for item in index["items"]:
+            data = (folder / "packages" / (item["sha256"] + ".wcmod")).read_bytes()
+            self.assertEqual(data, (self.root / (item["id"] + ".wcmod")).read_bytes())
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                self.assertEqual(item["name"], json.loads(archive.read("mod.json"))["name"])
+                if "icon.png" in archive.namelist():
+                    icon = (folder / "packages" / (item["iconSha256"] + ".png")).read_bytes()
+                    self.assertEqual(icon, archive.read("icon.png"))
+        (self.root / "steady.wcmod").write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            prepare(self.root, site)
