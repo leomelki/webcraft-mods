@@ -1,0 +1,9 @@
+{
+  "id": "solar_client",
+  "version": "1.0.0",
+  "game": "26.4.1",
+  "name": "Solar Client",
+  "description": "Press Right Shift to arrange your HUD, customize your crosshair and set waypoints.",
+  "authors": ["WebCraft"],
+  "license": "MIT"
+}

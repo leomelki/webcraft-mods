@@ -1,6 +1,17 @@
 # WebCraft Mods
 
-A public collection of source packages for WebCraft 26.3, mod API 1. Each mod has its own folder, version and downloadable ZIP.
+Choose a package for your version of WebCraft. Each mod has its own source folder and version.
+
+| WebCraft | Mod | Package |
+| --- | --- | --- |
+| 26.4.1 | [Solar Client](docs/solar-client/) | `solar_client.wcmod` |
+| 26.3 | [Steady View](mods/steady/) | `steady.webmc.zip` |
+
+## Try Solar Client
+
+Open the [installation and controls guide](docs/solar-client/). Press **Right Shift** to move HUD elements, then select **Mods** to customize them.
+
+[![Solar Client feature browser](docs/solar-client/desktop.jpg)](docs/solar-client/)
 
 ## Try Steady View
 
@@ -15,14 +26,18 @@ Steady View changes only the client. The game still uses your chosen field of vi
 
 ## Build locally
 
-Use Python 3.11 or newer. The builder uses the standard library and runs without a network connection.
+Use Python 3.11 or newer and Node.js 24 with npm. Solar Client uses the locked version of esbuild. After installing it, the build runs offline.
 
 ```sh
+npm ci --include=dev --ignore-scripts
+node --test tools/solar-layout.test.mjs
 python3 -B -m unittest discover -s tools
 python3 -B tools/catalog.py
 ```
 
-Open `dist/` for the individual packages, generated catalog and SHA-256 checksums. On Linux run `(cd dist && sha256sum --check SHA256SUMS)` to check the files. Use a fresh output directory with `--output` if an old build contains packages you removed.
+Open `dist/` for the individual packages, generated catalogs and SHA-256 checksums. On Linux run `(cd dist && sha256sum --check SHA256SUMS)` to check the files. Use a fresh output directory with `--output` if an old build contains packages you removed.
+
+The builder writes the 26.4.1 index to `catalog.json` and keeps the 26.3 entries in `catalog-26.3.json` when both versions are present.
 
 ## Contribute
 

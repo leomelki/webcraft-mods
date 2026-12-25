@@ -1,4 +1,4 @@
-"""Build the public catalog with the Python standard library. Never import mod code."""
+"""Build the public catalog. Never import mod code."""
 import argparse
 import hashlib
 import io
@@ -16,7 +16,7 @@ RESERVED = {"studio", "auth", "account", "accounts", "login", "microsoft", "node
 SOURCE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:[jt]sx?|mjs|rs|css|scss|json|svg|txt|glsl|wgsl|html)")
 RESOURCE = re.compile(r"(assets|data)/([a-z][a-z0-9_-]{0,47})/(?:[a-z0-9_-][a-z0-9_.-]*/)*"
                       r"[a-z0-9_-][a-z0-9_.-]*\.(?:png|ogg|tga|json|mcmeta|mcfunction|nbt|ttf|otf|lang)")
-BINARY = {".png", ".ogg", ".tga", ".nbt", ".ttf", ".otf"}
+BINARY = {".png", ".ogg", ".tga", ".nbt", ".ttf", ".otf", ".woff2"}
 FEATURES = {"mixins", "entry", "recipes", "shortcuts", "registries", "edits"}
 FIELDS = FEATURES | {"api", "game", "id", "name", "version", "scope", "description", "depends", "conflicts", "priority"}
 
@@ -89,6 +89,42 @@ def check_manifest(mod, key, files):
                     f"{key}: check namespace and scope for {name}")
 
 
+# The 26.4.1 client format discovers its entry point by convention.
+CLIENT_SOURCE = re.compile(r"(src/client|tests)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(ts|scss|txt)")
+CLIENT_ASSET = re.compile(r"assets/([a-z][a-z0-9_]{0,47})/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(png|woff2|json|txt)")
+
+
+def check_client(mod, key, files):
+    require(re.fullmatch(r"[a-z][a-z0-9_]{0,47}", key) and mod.get("id") == key,
+            f"{key}: expected folder ID")
+    require(mod.keys() == {"id", "game", "version", "name", "description", "authors", "license"}
+            and mod["license"] == "MIT", f"{key}: invalid client manifest")
+    version(mod["version"])
+    require(label(mod["name"], 80) and label(mod["description"], 512), f"{key}: add name and description")
+    require(isinstance(mod["authors"], list) and mod["authors"] and all(label(a, 64) for a in mod["authors"]),
+            f"{key}: expected authors")
+    require("src/client/mod.ts" in files, f"{key}: missing client entry point")
+    for name in files:
+        if name in {"mod.json", "LICENSE.txt", "icon.png", "DEVELOPMENT.md"}:
+            continue
+        if re.fullmatch(r"src/client/(?:[A-Za-z0-9_-]+/)*assets/[a-z0-9_-]+\.(png|woff2)", name):
+            continue
+        asset = CLIENT_ASSET.fullmatch(name)
+        require(CLIENT_SOURCE.fullmatch(name) or (asset and asset[1] == key),
+                f"{key}: unsupported client path {name}")
+
+
+def optimize_solar(files):
+    # Transform source as data only. Keep the module paths for the WebCraft weaver.
+    modules = {name: data.decode() for name, data in files.items()
+               if name.startswith("src/client/") and name.endswith(".ts")}
+    result = subprocess.run(["node", str(ROOT / "tools/solar.mjs")], check=True,
+                            input=json.dumps(modules).encode(), stdout=subprocess.PIPE)
+    for name, code in json.loads(result.stdout).items():
+        del files[name]
+        files[name[:-3] + ".js"] = code.encode()
+
+
 def package(folder, license_text):
     key = folder.name
     files = {"LICENSE.txt": license_text}
@@ -99,7 +135,7 @@ def package(folder, license_text):
         require(not path.is_symlink(), f"{key}: links are not allowed")
         if path.is_dir():
             continue
-        require(path.is_file() and len(name) <= 100 and (SOURCE.fullmatch(name) or RESOURCE.fullmatch(name))
+        require(path.is_file() and len(name) <= 100
                 and name.lower() not in seen, f"{key}: unsupported or duplicate path {name}")
         seen.add(name.lower())
         length = path.stat().st_size
@@ -114,14 +150,25 @@ def package(folder, license_text):
         files[name] = data
     require("mod.json" in files, f"{key}: missing mod.json")
     mod = strict_json(files["mod.json"])
-    check_manifest(mod, key, files)
+    if isinstance(mod, dict) and mod.get("game") == "26.4.1":
+        check_client(mod, key, files)
+        files = {name: data for name, data in files.items()
+                 if not name.startswith("tests/") and name != "DEVELOPMENT.md"}
+        if key == "solar_client":
+            optimize_solar(files)
+    else:
+        for name in files:
+            require(SOURCE.fullmatch(name) or RESOURCE.fullmatch(name), f"{key}: unsupported path {name}")
+        check_manifest(mod, key, files)
     output = io.BytesIO()
-    # Stored entries, fixed timestamps, permissions and order give identical bytes across platforms.
+    # Keep legacy entries stored and use fixed metadata and ordering for both formats.
     with zipfile.ZipFile(output, "w", allowZip64=False) as archive:
         for name, data in sorted(files.items()):
             info = zipfile.ZipInfo(name, (2000, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
+            if mod["game"] == "26.4.1":
+                info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
     return mod, output.getvalue()
 
@@ -140,7 +187,7 @@ def build(root=ROOT, base=None):
         folders[folder.name] = folder
     license_text = license_path.read_bytes()
     require(license_text.startswith(b"MIT License\n"), "Missing MIT license")
-    items, assets = [], {}
+    catalogs, assets = {}, {}
     for record in records:
         require(isinstance(record, dict) and set(record) == {"id", "author", "category"}
                 and all(label(v, 64) for v in record.values()), "Expected id, author and category")
@@ -149,12 +196,19 @@ def build(root=ROOT, base=None):
         mod, data = package(folders.pop(key), license_text)
         if base:
             check_version(root, base, key, mod["version"])
-        assets[key + ".webmc.zip"] = data
+        game = mod["game"]
+        assets[key + (".wcmod" if game == "26.4.1" else ".webmc.zip")] = data
+        items = catalogs.setdefault(game, [])
         items.append({**record, "version": mod["version"], "size": len(data),
                       "sha256": hashlib.sha256(data).hexdigest()})
     require(not folders, f"Unlisted mods: {sorted(folders)}")
-    assets["catalog.json"] = (json.dumps({"schema": 1, "game": "26.3", "license": "MIT", "items": items},
-                                        indent=2, ensure_ascii=False) + "\n").encode()
+    # Discover accepts one game version per index. Preserve the old downloads separately.
+    for game, items in catalogs.items():
+        name = "catalog-26.3.json" if game == "26.3" and "26.4.1" in catalogs else "catalog.json"
+        if game == "26.4.1":
+            require(sum(item["size"] for item in items) <= 8 << 20, "Catalog exceeds 8 MiB")
+        index = {"schema": 1, "game": game, "license": "MIT", "items": items}
+        assets[name] = (json.dumps(index, indent=2, ensure_ascii=False) + "\n").encode()
     assets["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
                                     for name, data in sorted(assets.items())).encode()
     return assets

@@ -1,0 +1,20 @@
+.solar-field {
+    container-type: size;
+}
+
+.solar-field > input {
+    padding: 0 0.6em 0 var(--solar-start);
+    background: transparent;
+    color: var(--solar-text);
+    caret-color: var(--solar-accent);
+    font: var(--solar-weight) max(9px, var(--solar-size)) var(--solar-font);
+}
+
+.solar-field > input::placeholder {
+    color: var(--solar-faint);
+}
+
+.solar-field > input::selection {
+    background: var(--solar-accent);
+    color: #14171c;
+}

@@ -24,6 +24,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --include=dev --ignore-scripts
+      - run: node --test tools/solar-layout.test.mjs
       - run: python3 -B -m unittest discover -s tools
       - name: Validate and build
         env:
@@ -61,11 +67,11 @@ jobs:
           name: mod-packages
           path: dist
           digest-mismatch: error
-      - name: Release verified ZIPs
+      - name: Release verified packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist && sha256sum --check SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" dist/*.webmc.zip dist/catalog.json dist/SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" dist/*.webmc.zip dist/*.wcmod dist/catalog*.json dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "WebCraft Mods $GITHUB_REF_NAME" \
-            --notes 'Download an individual .webmc.zip file for WebCraft 26.3. In Mods choose Import ZIP and review the files before installing.'
+            --notes 'Choose .wcmod for WebCraft 26.4.1 or .webmc.zip for 26.3. Review the files in Mods before installing.'
