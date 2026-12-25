@@ -1,4 +1,4 @@
-"""Build the public catalog with the Python standard library. Never import mod code."""
+"""Build the public catalog. Never import mod code."""
 import argparse
 import hashlib
 import io
@@ -9,16 +9,12 @@ import subprocess
 import sys
 import zipfile
 
+GAME = "26.4.1"
 ROOT = Path(__file__).resolve().parents[1]
-ID = re.compile(r"[a-z][a-z0-9_-]{0,47}")
+ID = re.compile(r"[a-z][a-z0-9_]{0,47}")
 RESERVED = {"studio", "auth", "account", "accounts", "login", "microsoft", "node_modules",
             "constructor", "prototype", "minecraft", "webmc", "versions"}
-SOURCE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:[jt]sx?|mjs|rs|css|scss|json|svg|txt|glsl|wgsl|html)")
-RESOURCE = re.compile(r"(assets|data)/([a-z][a-z0-9_-]{0,47})/(?:[a-z0-9_-][a-z0-9_.-]*/)*"
-                      r"[a-z0-9_-][a-z0-9_.-]*\.(?:png|ogg|tga|json|mcmeta|mcfunction|nbt|ttf|otf|lang)")
-BINARY = {".png", ".ogg", ".tga", ".nbt", ".ttf", ".otf"}
-FEATURES = {"mixins", "entry", "recipes", "shortcuts", "registries", "edits"}
-FIELDS = FEATURES | {"api", "game", "id", "name", "version", "scope", "description", "depends", "conflicts", "priority"}
+BINARY = {".png", ".woff2"}
 
 
 def require(condition, message):
@@ -50,43 +46,40 @@ def label(value, limit):
     return isinstance(value, str) and value.strip() == value and 0 < len(value) <= limit and value.isprintable()
 
 
-def check_manifest(mod, key, files):
-    require(isinstance(mod, dict) and mod.keys() <= FIELDS, f"{key}: unknown manifest fields")
-    require(mod.get("id") == key and type(mod.get("api")) is int and mod["api"] == 1
-            and mod.get("game") == "26.3", f"{key}: expected folder ID, API 1 and game 26.3")
-    version(mod.get("version"))
-    require(label(mod.get("name"), 80) and label(mod.get("description"), 512), f"{key}: add name and description")
-    scope = mod.get("scope")
-    require(scope in ("client", "server", "both"), f"{key}: invalid scope")
-    require(any(mod.get(field) for field in FEATURES) or any("/" in name for name in files), f"{key}: empty mod")
-    for field in ("mixins", "recipes", "shortcuts", "edits"):
-        values = mod.get(field, [])
-        require(isinstance(values, list) and all(isinstance(v, dict) for v in values), f"{key}: invalid {field}")
-    if "entry" in mod:
-        require(scope != "server" and isinstance(mod["entry"], str) and mod["entry"] in files, f"{key}: invalid entry")
-    require(not (scope == "server" and mod.get("shortcuts") or scope == "client" and mod.get("recipes")),
-            f"{key}: incompatible scope")
-    for mixin in mod.get("mixins", []):
-        target = mixin.get("target")
-        if isinstance(target, str):
-            side = target.partition(".")[0]
-        else:
-            require(isinstance(target, dict) and isinstance(target.get("path"), str), f"{key}: invalid target")
-            side = "client" if target["path"].startswith("js/") else "server"
-        handler = {"client": "client.ts", "server": "server.rs"}.get(side)
-        require(scope in ("both", side) and handler in files, f"{key}: check scope and handler file for {side}")
-        require(mixin.get("kind") in ("before", "after", "modify", "wrap", "replace")
-                and label(mixin.get("handler"), 128), f"{key}: invalid mixin")
-    for field in ("depends", "conflicts"):
-        mapping = mod.get(field, {})
-        require(isinstance(mapping, dict) and all(ID.fullmatch(k) and label(v, 128)
-                                                 for k, v in mapping.items()), f"{key}: invalid {field}")
+# The 26.4.1 client format discovers its entry point by convention.
+CLIENT_SOURCE = re.compile(r"(src/client|tests)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(ts|scss|txt)")
+CLIENT_ASSET = re.compile(r"assets/([a-z][a-z0-9_]{0,47})/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(png|woff2|json|txt)")
+
+
+def check_client(mod, key, files):
+    require(isinstance(mod, dict) and mod.get("game") == GAME, f"{key}: expected WebCraft {GAME}")
+    require(mod.get("id") == key, f"{key}: expected folder ID")
+    require(mod.keys() == {"id", "game", "version", "name", "description", "authors", "license"}
+            and mod["license"] == "MIT", f"{key}: invalid client manifest")
+    version(mod["version"])
+    require(label(mod["name"], 80) and label(mod["description"], 512), f"{key}: add name and description")
+    require(isinstance(mod["authors"], list) and mod["authors"] and all(label(a, 64) for a in mod["authors"]),
+            f"{key}: expected authors")
+    require("src/client/mod.ts" in files, f"{key}: missing client entry point")
     for name in files:
-        asset = RESOURCE.fullmatch(name)
-        if asset:
-            require(asset[2] in (key, "minecraft") and
-                    (scope != "server" if asset[1] == "assets" else scope != "client"),
-                    f"{key}: check namespace and scope for {name}")
+        if name in {"mod.json", "LICENSE.txt", "icon.png", "DEVELOPMENT.md"}:
+            continue
+        if re.fullmatch(r"src/client/(?:[A-Za-z0-9_-]+/)*assets/[a-z0-9_-]+\.(png|woff2)", name):
+            continue
+        asset = CLIENT_ASSET.fullmatch(name)
+        require(CLIENT_SOURCE.fullmatch(name) or (asset and asset[1] == key),
+                f"{key}: unsupported client path {name}")
+
+
+def optimize_solar(files):
+    # Transform source as data only. Keep the module paths for the WebCraft weaver.
+    modules = {name: data.decode() for name, data in files.items()
+               if name.startswith("src/client/") and name.endswith(".ts")}
+    result = subprocess.run(["node", str(ROOT / "tools/solar.mjs")], check=True,
+                            input=json.dumps(modules).encode(), stdout=subprocess.PIPE)
+    for name, code in json.loads(result.stdout).items():
+        del files[name]
+        files[name[:-3] + ".js"] = code.encode()
 
 
 def package(folder, license_text):
@@ -99,7 +92,7 @@ def package(folder, license_text):
         require(not path.is_symlink(), f"{key}: links are not allowed")
         if path.is_dir():
             continue
-        require(path.is_file() and len(name) <= 100 and (SOURCE.fullmatch(name) or RESOURCE.fullmatch(name))
+        require(path.is_file() and len(name) <= 100
                 and name.lower() not in seen, f"{key}: unsupported or duplicate path {name}")
         seen.add(name.lower())
         length = path.stat().st_size
@@ -109,21 +102,31 @@ def package(folder, license_text):
         if path.suffix not in BINARY:
             data.decode("utf-8")
             require(b"\r" not in data, f"{key}: use LF line endings for {name}")
-        if path.suffix in (".json", ".mcmeta"):
+        if path.suffix == ".json":
             strict_json(data)
         files[name] = data
     require("mod.json" in files, f"{key}: missing mod.json")
     mod = strict_json(files["mod.json"])
-    check_manifest(mod, key, files)
+    check_client(mod, key, files)
+    files = {name: data for name, data in files.items()
+             if not name.startswith("tests/") and name != "DEVELOPMENT.md"}
+    if key == "solar_client":
+        optimize_solar(files)
+    icon = files.get("icon.png")
+    if icon is not None:
+        require(45 <= len(icon) <= 65536 and icon.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+                and all(0 < int.from_bytes(icon[i:i+4], "big") <= 512 for i in (16, 20)),
+                f"{key}: invalid PNG icon")
     output = io.BytesIO()
-    # Stored entries, fixed timestamps, permissions and order give identical bytes across platforms.
+    # Fix entry metadata and ordering for reproducible builds.
     with zipfile.ZipFile(output, "w", allowZip64=False) as archive:
         for name, data in sorted(files.items()):
             info = zipfile.ZipInfo(name, (2000, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
-    return mod, output.getvalue()
+    return mod, output.getvalue(), icon
 
 
 def build(root=ROOT, base=None):
@@ -146,15 +149,20 @@ def build(root=ROOT, base=None):
                 and all(label(v, 64) for v in record.values()), "Expected id, author and category")
         key = record["id"]
         require(key in folders, f"Missing or duplicate folder for {key}")
-        mod, data = package(folders.pop(key), license_text)
+        mod, data, icon = package(folders.pop(key), license_text)
         if base:
             check_version(root, base, key, mod["version"])
-        assets[key + ".webmc.zip"] = data
-        items.append({**record, "version": mod["version"], "size": len(data),
-                      "sha256": hashlib.sha256(data).hexdigest()})
+        assets[key + ".wcmod"] = data
+        item = {**record, "name": mod["name"], "description": mod["description"], "side": "client",
+                "version": mod["version"], "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        if icon is not None:
+            item["iconSha256"] = hashlib.sha256(icon).hexdigest()
+        items.append(item)
     require(not folders, f"Unlisted mods: {sorted(folders)}")
-    assets["catalog.json"] = (json.dumps({"schema": 1, "game": "26.3", "license": "MIT", "items": items},
-                                        indent=2, ensure_ascii=False) + "\n").encode()
+    require(sum(item["size"] for item in items) <= 8 << 20, "Catalog exceeds 8 MiB")
+    index = {"schema": 1, "game": GAME, "license": "MIT", "items": items}
+    assets["catalog.json"] = (json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    require(len(assets["catalog.json"]) <= 256 << 10, "Catalog index exceeds 256 KiB")
     assets["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
                                     for name, data in sorted(assets.items())).encode()
     return assets

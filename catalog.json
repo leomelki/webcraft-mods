@@ -1,3 +1,4 @@
 [
-  { "id": "steady", "author": "WebCraft", "category": "Camera" }
+  { "id": "steady", "author": "WebCraft", "category": "Camera" },
+  { "id": "solar_client", "author": "WebCraft", "category": "HUD" }
 ]
