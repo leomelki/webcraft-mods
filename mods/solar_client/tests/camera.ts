@@ -1,9 +1,5 @@
-import CameraDamageEffects from "/js/mc/entities/modern/CameraDamageEffects";
-import EntityView from "/js/mc/entities/modern/EntityView";
-import type LocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
-import { CameraView } from "/js/mc/client/GameSettings";
-import type WebMC from "/js/mc/WebMC";
 import { mod } from "webcraft";
+import { CameraDamageEffects, CameraView, EntityView, type GameSession, type LocalPlayer } from "webcraft/game";
 import { test } from "webcraft/test";
 import { features } from "../src/client/core/feature";
 
@@ -11,7 +7,7 @@ const feature = (id: string) => features.find(one => one.id === id);
 const setting = (id: string, name: string) => feature(id).settings.find(one => one.id.endsWith(id + "_" + name));
 
 /** Lends the game the pointer and the keyboard focus, which a test page never has, while real events are sent. */
-function pointer(game: WebMC) {
+function pointer(game: GameSession) {
     const { host } = game, canvas = game.renderer.canvasElement, before = host?.ownsKeyboard;
     const lend = (send: () => void) => {
         Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => canvas });
@@ -33,8 +29,8 @@ function pointer(game: WebMC) {
 }
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 /** Where the camera looks, in the degrees that the server uses. */
-const cameraYaw = (game: WebMC) => ((180 - game.renderer.camera.rotation[1] * 180 / Math.PI) % 360 + 540) % 360 - 180;
-const cameraPitch = (game: WebMC) => -game.renderer.camera.rotation[2] * 180 / Math.PI;
+const cameraYaw = (game: GameSession) => ((180 - game.renderer.camera.rotation[1] * 180 / Math.PI) % 360 + 540) % 360 - 180;
+const cameraPitch = (game: GameSession) => -game.renderer.camera.rotation[2] * 180 / Math.PI;
 
 test("zoom comes closer, follows the wheel and slows the mouse", async t => {
     const { game } = t, player = game.player as LocalPlayer, { camera } = game.renderer, mouse = pointer(game);

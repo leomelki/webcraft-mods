@@ -1,6 +1,6 @@
-import LocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
 import { trackMotion } from "../combat/keys";
 import { Mixin } from "webcraft";
+import { LocalPlayer } from "webcraft/game";
 import { freeLookKey, lookFreely } from "./freelook";
 import { mouseShare, soften } from "./zoom";
 

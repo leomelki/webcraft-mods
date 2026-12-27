@@ -1,7 +1,7 @@
 import type { Feature } from "../core/feature";
 import { whileOn } from "../core/moments";
-import BlockInteraction from "/js/mc/client/interaction/BlockInteraction";
 import { Mixin, Priority } from "webcraft";
+import { BlockInteraction } from "webcraft/game";
 
 class Clicks {
     private readonly times = new Float64Array(64);

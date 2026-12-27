@@ -1,5 +1,5 @@
-import Scoreboard from "/js/mc/client/scoreboard/Scoreboard";
 import { Mixin } from "webcraft";
+import { Scoreboard } from "webcraft/game";
 import { feature } from "../core/feature";
 import { on } from "../core/moments";
 

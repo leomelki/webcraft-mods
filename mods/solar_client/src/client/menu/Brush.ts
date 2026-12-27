@@ -1,13 +1,7 @@
 // Paints text, shapes and vector symbols into a shared texture at the current display scale.
 
-import type { HudImageLease } from "/js/mc/renderer/hud/HudAtlas";
-import type HudDrawList from "/js/mc/renderer/hud/HudDrawList";
-import HudFont, { type HudGlyph, type HudTextLayout, type HudTextRun } from "/js/mc/renderer/hud/HudFont";
-import HudTextPainter from "/js/mc/renderer/hud/HudTextPainter";
-import type { HudRegion } from "/js/mc/renderer/hud/HudTexture";
-import HudText from "/js/mc/renderer/hud/widgets/HudText";
-import type InGameHud from "/js/mc/renderer/overlay/InGameHud";
 import type { HudNode, HudTools } from "webcraft";
+import { HudFont, HudText, HudTextPainter, type HudDrawList, type HudGlyph, type HudImageLease, type HudRegion, type HudTextLayout, type HudTextRun } from "webcraft/game";
 import { type Color, theme } from "../core/theme";
 import { families, loadFonts } from "./fonts";
 import { gameFont } from "./options";
@@ -66,7 +60,7 @@ class SmoothFont extends HudFont {
 interface Words { size?: number; color?: Color; align?: "left" | "center" | "right"; role?: Role }
 
 export class Brush {
-    private static readonly _all = new WeakMap<InGameHud, Brush>();
+    private static readonly _all = new WeakMap<HudTools["hud"], Brush>();
     static of(ui: HudTools) {
         let brush = this._all.get(ui.hud);
         if (!brush) this._all.set(ui.hud, brush = new Brush(ui));

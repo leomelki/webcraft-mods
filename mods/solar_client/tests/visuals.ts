@@ -1,13 +1,7 @@
-import BlockInteractionGeometry from "/js/mc/renderer/interaction/BlockInteractionGeometry";
-import type NativeWorldEnvironment from "/js/mc/world/modern/WorldEnvironment";
-import type ComponentItemStack from "/js/mc/client/items/modern/ComponentItemStack";
-import DroppedItemEntity from "/js/mc/entities/DroppedItemEntity";
-import type NativeLivingEntity from "/js/mc/entities/modern/NativeLivingEntity";
-import type LocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
-import ItemUsePhysics from "/js/mc/entities/player/modern/ItemUsePhysics";
-import type WebMC from "/js/mc/WebMC";
 import { mod } from "webcraft";
+import { DroppedItemEntity, ItemUsePhysics, type GameSession, type LocalPlayer, type ModernItemStack, type ModernLivingEntity, type WorldEnvironment } from "webcraft/game";
 import { test, type TestContext } from "webcraft/test";
+import { colorOf, drawnBy, placeOf, shownBy, sizeOf } from "./scene";
 import { features } from "../src/client/core/feature";
 import * as crosshair from "../src/client/visuals/crosshair";
 import { CrosshairEditor, openEditor } from "../src/client/visuals/CrosshairEditor";
@@ -33,28 +27,38 @@ async function dry(t: TestContext) {
     mod.log("rain that stays:", t.game.world.environment.rainStrength);
 }
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-const environment = (game: WebMC) => game.world.environment as NativeWorldEnvironment;
+const environment = (game: GameSession) => game.world.environment as WorldEnvironment;
 /** How bright the darkest corner of the light table is, and how bright a dim torch. */
-const light = (game: WebMC, block: number, sky: number) => game.world.worldRenderer.getLightmap(1).pixels[(sky * 16 + block) * 4];
+const light = (game: GameSession, block: number, sky: number) => game.world.worldRenderer.getLightmap(1).pixels[(sky * 16 + block) * 4];
 
 test("the block outline takes its colour and width", async t => {
     const [x, y, z] = t.spot(3), renderer = t.game.interactionRenderer;
     await t.setBlock(x, y, z, "white_concrete");
     await t.look(x + .5, y + .5, z + .5);
-    await t.until(() => !!renderer["_outline"], "the block has a frame");
+    await t.until(() => renderer["_outline"]?.shown, "the block has a frame");
     const undo = use("outline", { color: "#ff3300", width: 8, fill: 30 });
-    const old = renderer["_outline"];
-    t.check(!old, "the old frame is gone");
-    await t.until(() => !!renderer["_outline"], "a new one is there");
-    const { positions, colors } = BlockInteractionGeometry.outline(), last = colors.length - 1;
-    t.check(Math.abs(Math.max(...positions) - 1.016) < 1e-4, "its lines are eight times as wide");
-    t.check(colors[0] === 1 && Math.abs(colors[1] - .2) < 1e-6 && colors[2] === 0, "and red");
-    t.check(Math.abs(colors[last] - .3) < 1e-6, "its sides are filled by 30%");
-    await t.screenshot("outline");
-    undo();
     await frame();
-    t.check(!!renderer["_outline"], "and the game's own comes back");
-    t.check(Math.abs(Math.max(...BlockInteractionGeometry.outline().positions) - 1.002) < 1e-4, "as thin as before");
+    t.check(!renderer["_outline"].shown, "the old frame is gone");
+    const parts = shownBy(t, "outline"), [sides, ...lines] = parts;
+    t.equal(parts.length, 13, "a new one is there, with twelve edges and its sides");
+    t.check(placeOf(sides).every((value, axis) => Math.abs(value - [x, y, z][axis] + .002) < 1e-6), "around the block");
+    t.check(lines.every(line => Math.abs(Math.min(...sizeOf(line)) - .032 * 1.004) < 1e-6), "its lines are eight times as wide");
+    const [red, green, blue] = colorOf(lines[0]);
+    t.check(red === 1 && Math.abs(green - .2) < 1e-6 && blue === 0, "and red");
+    t.check(Math.abs(colorOf(sides)[3] - .3) < 1e-6, "its sides are filled by 30%");
+    await t.screenshot("outline");
+    setting("outline", "width").set(1);
+    await frame();
+    t.check(shownBy(t, "outline").slice(1).every(line => Math.abs(Math.min(...sizeOf(line)) - .004 * 1.004) < 1e-6), "another width shows at once");
+    await t.setBlock(x, y, z, "stone_slab");
+    await frame();
+    t.check(Math.abs(sizeOf(sides)[1] - .504) < 1e-6, "a slab has a flat frame");
+    await t.look(x + .5, y + 30, z + .5);
+    await t.until(() => shownBy(t, "outline").length === 0, "the sky has none");
+    await t.look(x + .5, y + .2, z + .5);
+    undo();
+    await t.until(() => renderer["_outline"].shown, "and the game's own comes back");
+    t.check(!drawnBy(t, "outline"), "nothing of ours stays behind");
 });
 
 test("the crosshair changes, and the player can draw one", async t => {
@@ -64,9 +68,9 @@ test("the crosshair changes, and the player can draw one", async t => {
     t.check(own()[0].opacity === 0 && own()[1].visible, "ours takes its place");
     await t.screenshot("crosshair");
     game.server.sendChatMessage("/crosshair");
-    await t.until(() => game.currentMenu instanceof CrosshairEditor, "the editor opens");
+    await t.until(() => game.menus.current instanceof CrosshairEditor, "the editor opens");
     crosshair.shape.set("drawn");
-    const { scene } = game.renderer.overlay.hud, board = (game.currentMenu as CrosshairEditor).board, at = scene.bounds(board);
+    const { scene } = game.renderer.overlay.hud, board = (game.menus.current as CrosshairEditor).board, at = scene.bounds(board);
     const cell = at.width / crosshair.CELLS, press = (type: "down" | "move" | "up", column: number, row: number) =>
         scene.pointer(type, 77, at.x + (column + .5) * cell, at.y + (row + .5) * cell, "mouse", { button: 0, buttons: type === "up" ? 0 : 1 });
     press("move", 2, 2);
@@ -75,7 +79,8 @@ test("the crosshair changes, and the player can draw one", async t => {
     press("up", 10, 10);
     t.check(crosshair.filled(2 * crosshair.CELLS + 2) && crosshair.filled(10 * crosshair.CELLS + 10), "a stroke fills its places");
     t.check(!crosshair.filled(0), "and no others");
-    await t.until(() => board.parent.parent.opacity === 1, "editor has faded in");
+    // The screen is built again once its fonts have loaded.
+    await t.until(() => (game.menus.current as CrosshairEditor).board.parent.parent.opacity === 1, "editor has faded in");
     await t.screenshot("crosshair editor");
     await t.close();
     t.check(own()[0].opacity === 0 && own()[1].visible, "the drawing is the crosshair");
@@ -105,21 +110,19 @@ test("brightness lights the night, but not the Darkness effect", async t => {
 });
 
 test("hurt mobs flash in the chosen colour", async t => {
-    const [x, y, z] = t.spot(4), pig = await t.summon("pig", x + .5, y, z + .5, "{NoAI:1b,Silent:1b}") as NativeLivingEntity;
+    const [x, y, z] = t.spot(4), pig = await t.summon("pig", x + .5, y, z + .5, "{NoAI:1b,Silent:1b}") as ModernLivingEntity;
     const undo = use("hurt_color", { color: "#00aaff", strength: 250 });
     await t.look(x + .5, y + .5, z + .5);
     // Ask for the model each time: the game exchanges it once the look of this kind of pig has loaded.
-    const factors = () => pig.getEquipmentModel()?.["_color"], top = () => !!pig.getEquipmentModel()?.["_mesh"].setColorTransform;
     /** The colour over the texture, then how much of it. */
-    const over = () => [...pig.getEquipmentModel()["_colorTransform"].subarray(4)];
-    const flashing = () => !!factors() && (top() ? over()[3] > 0 : factors()[0] < .3);
-    await t.until(() => !!factors(), "the pig is drawn");
+    const over = () => pig.getEquipmentModel()?.["_colorTransform"].slice(4) ?? [];
+    await t.until(() => !!pig.getEquipmentModel(), "the pig is drawn");
     let taken = false, flash: number[] | undefined;
     for (let hit = 1; hit < 6 && !taken; hit++) {
         // The flash is over before the answer is, so watch both.
         const answer = t.accepts("damage @e[type=pig,distance=..9,sort=nearest,limit=1] 1");
-        for (const end = t.game.ticks + 14; !flash && t.game.ticks < end; await frame()) if (flashing()) {
-            flash = top() ? over() : [...factors()];
+        for (const end = t.game.ticks + 14; !flash && t.game.ticks < end; await frame()) if (over()[3] > 0) {
+            flash = [...over()];
             await t.screenshot("hurt");
         }
         taken = await answer;
@@ -130,8 +133,8 @@ test("hurt mobs flash in the chosen colour", async t => {
     t.check(taken, "the server lets something hurt the pig");
     t.check(!!flash, "then it flashes");
     t.check(flash[2] === 1 && flash[0] < .3, "in blue, not in red");
-    if (top()) t.check(Math.abs(flash[3] - .75) < .01, "and 2.5 times as strong as usual");
-    await t.until(() => !flashing(), "the flash ends");
+    t.check(Math.abs(flash[3] - .75) < .01, "and 2.5 times as strong as usual");
+    await t.until(() => over()[3] === 0, "the flash ends");
     undo();
 });
 
@@ -233,14 +236,15 @@ test("the amount of particles follows the setting", async t => {
 });
 
 test("the glint takes its colour", async t => {
-    await t.hold("diamond_sword[enchantments={sharpness:5}]");
-    await t.command("item replace entity @s armor.chest with diamond_chestplate[enchantments={protection:4}]");
-    await t.command("item replace entity @s armor.legs with diamond_leggings[enchantments={protection:4}]");
+    await t.hold("iron_sword[enchantments={sharpness:5}]");
+    await t.command("item replace entity @s armor.chest with iron_chestplate[enchantments={protection:4}]");
+    await t.command("item replace entity @s armor.legs with iron_leggings[enchantments={protection:4}]");
     const { hud } = t.game.renderer.overlay;
     hud.setScale(5);
     t.game.chat.history.clear();
     await t.command("tp @s ~ ~ ~ 0 0");
     t.game.chat.history.clear();
+    await t.screenshot("glint-of-the-game");
     const undo = use("glint", { color: "#20ff40", strength: 200 });
     const again = t.press("KeyG", 60);
     await t.ticks(20);
@@ -263,8 +267,8 @@ test("dropped items are larger", async t => {
     const reach = () => mine().map(draw => draw ? Math.max(...draw.geometry.positions.map(Math.abs)) : 0);
     const grown = (usual: number[], times: number) => reach().every((now, i) => Math.abs(now / usual[i] - times) < .01);
     await t.until(() => mine().every(draw => draw), "three items lie there and are drawn").catch(error => {
-        const lying = game.world.entitiesList.filter(one => one instanceof DroppedItemEntity)
-            .map(one => (one.item as ComponentItemStack | undefined)?.itemName + " at " + [one.x, one.y, one.z].map(value => value.toFixed(1)));
+        const lying = game.world.entities.list.filter(one => one instanceof DroppedItemEntity)
+            .map(one => (one.item as ModernItemStack | undefined)?.itemName + " at " + [one.x, one.y, one.z].map(value => value.toFixed(1)));
         mod.log("drawn:", drawn().map(draw => draw.path).join(", "), "- lying:", lying.join(", "), "- chat:", t.chat());
         throw error;
     });

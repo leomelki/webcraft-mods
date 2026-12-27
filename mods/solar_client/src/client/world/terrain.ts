@@ -1,6 +1,5 @@
-import type WebMC from "/js/mc/WebMC";
-import ChunkCoordinates from "/js/mc/world/ChunkCoordinates";
 import type { HudDrawing } from "webcraft";
+import type { GameSession } from "webcraft/game";
 import { feature } from "../core/feature";
 import { on } from "../core/moments";
 import { Widget } from "../core/widget";
@@ -22,12 +21,12 @@ function shade(name: string) {
     return ROCK;
 }
 const size = 33, mid = 16;
-let x = 0, z = 0, yaw = 0, cursor = 0, dim: number, world: WebMC["world"];
+let x = 0, z = 0, yaw = 0, cursor = 0, dim: number, world: GameSession["world"];
 on("left", () => { world = undefined; });
 surface.enabled.onChange(() => { world = undefined; });
 const colors: Color[] = [], xs = new Int32Array(size * size), zs = new Int32Array(size * size);
 const index = (x: number, z: number) => ((x % size + size) % size) + ((z % size + size) % size) * size;
-function scan(game: WebMC) {
+function scan(game: GameSession) {
     let changed = false;
     if (game.world !== world || dim !== game.world.dimension) {
         world = game.world;
@@ -43,7 +42,7 @@ function scan(game: WebMC) {
     let budget = 2048;
     for (let n = 0; n < 64 && budget >= world.maxY - world.minY; n++) {
         const i = cursor++ % (size * size), a = x + i % size - mid, b = z + Math.floor(i / size) - mid;
-        const slot = index(a, b), col = world.colmuns[ChunkCoordinates.columnId(a >> 4, b >> 4)];
+        const slot = index(a, b), col = world.columns.get(a >> 4, b >> 4);
         if (xs[slot] !== a || zs[slot] !== b) changed = true;
         xs[slot] = a;
         zs[slot] = b;

@@ -1,70 +1,38 @@
-import type WebMC from "/js/mc/WebMC";
-import type RenderableWorldObject from "/js/mc/renderer/engine/RenderableWorldObject";
-import type RenderableObjectAttributes from "/js/mc/renderer/engine/RenderableObjectAttributes";
+import { mod } from "webcraft";
+import { BlockInteractionGeometry, type GameSession, type RigidModelGeometry, type SceneLayer, type SceneObject } from "webcraft/game";
 import type { Feature } from "../core/feature";
-import { whileOn } from "../core/moments";
+import type { Color } from "../core/theme";
 
-// Each overlay owns one depth-tested mesh. Keep geometry local to its origin for precision.
-export class Overlay {
-    private mesh?: RenderableWorldObject;
-    get object() { return this.mesh; }
-    private texture?: object;
-    private engine?: WebMC["renderer"];
-    private world?: WebMC["world"];
-    private shown = false;
+/** Draw something in the world while a feature is on. Switched off, it leaves nothing behind. */
+export function drawWhileOn(feature: Feature, create: (layer: SceneLayer, game: GameSession) => () => void) {
+    let remove: (() => void) | undefined;
+    const follow = (enabled: boolean) => {
+        remove?.();
+        remove = enabled ? mod.scene(feature.id, { create: (layer, game) => ({ frame: create(layer, game) }) }) : undefined;
+    };
+    follow(feature.on);
+    feature.enabled.onChange(follow);
+}
 
-    constructor(feature: Feature, private readonly update: (game: WebMC, overlay: Overlay) => void) {
-        whileOn(feature, "tick", game => this.tick(game));
-        feature.enabled.onChange(() => this.dispose());
-        whileOn(feature, "left", () => this.dispose());
-    }
+export type Box = readonly [x: number, y: number, z: number, width: number, height: number, depth: number];
 
-    tick(game: WebMC) {
-        if (game.world !== this.world || game.renderer !== this.engine) {
-            this.dispose();
-            this.engine = game.renderer;
-            this.world = game.world;
-        }
-        if (game.renderer.overlay.hudHidden) this.hide();
-        else this.update(game, this);
-    }
+/** One model from many boxes. Models that share it are drawn together. */
+export function boxes(list: readonly Box[]): RigidModelGeometry {
+    const cube = BlockInteractionGeometry.cube(), { positions, uvs, indexes } = cube, corners = positions.length / 3;
+    const all = new Float32Array(list.length * positions.length), order = new Uint32Array(list.length * indexes.length);
+    list.forEach((box, n) => {
+        for (let i = 0; i < positions.length; i++) all[n * positions.length + i] = box[i % 3] + positions[i] * box[3 + i % 3];
+        for (let i = 0; i < indexes.length; i++) order[n * indexes.length + i] = n * corners + indexes[i];
+    });
+    return { positions: all, uvs: new Float32Array(list.length * uvs.length), indexes: order };
+}
 
-    show(geometry: RenderableObjectAttributes, x: number, y: number, z: number, dirty = false) {
-        const engine = this.engine;
-        const created = !this.mesh;
-        if (!this.mesh) {
-            const canvas = new OffscreenCanvas(1, 1);
-            const brush = canvas.getContext("2d");
-            brush.fillStyle = "#ffffff";
-            brush.fillRect(0, 0, 1, 1);
-            this.texture = engine.loadTextureFromCanvasAsync(canvas, engine.selectionMaterial);
-            this.mesh = engine.createWorldMesh(geometry, engine.selectionMaterial, this.texture, [0,0,0]);
-            this.mesh.setPresentationExtent?.(32);
-        } else if (dirty) {
-            this.mesh.setPositions(engine, geometry.positions);
-            this.mesh.setColors(engine, geometry.colors);
-        }
-        // Frustum culling reads the object's position separately from its view matrix.
-        if (created || this.mesh.x !== x || this.mesh.y !== y || this.mesh.z !== z) {
-            this.mesh.teleport(x, y, z);
-            this.mesh.updateViewMatrix();
-            dirty = true;
-        }
-        if (!this.shown) {
-            engine.addToScene(this.mesh);
-            this.shown = true;
-        } else if (dirty) engine.redrawEntities();
-    }
-
-    hide() {
-        if (this.shown) this.engine.removeFromScene(this.mesh);
-        this.shown = false;
-    }
-
-    private dispose() {
-        this.hide();
-        if (this.mesh) this.mesh.dispose(this.engine);
-        if (this.texture) this.engine.disposeTexture(this.texture);
-        this.mesh = this.texture = this.engine = this.world = undefined;
-    }
+/** A shape in one colour. Light and shade do not change it. */
+export function flat(layer: SceneLayer, game: GameSession, shape: RigidModelGeometry, color?: Color, opacity?: number): SceneObject {
+    const object = layer.object("outline", shape, game.renderer.blockTexture);
+    if (color) dye(object, color, opacity);
+    return object;
+}
+export function dye(object: SceneObject, color: Color, opacity: number) {
+    object.setColorTransform([color[0], color[1], color[2], opacity, 0, 0, 0, 0]);
 }

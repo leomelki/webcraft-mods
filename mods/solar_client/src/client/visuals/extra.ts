@@ -1,12 +1,7 @@
-import WebMC from "/js/mc/WebMC";
-import GUIPauseMenu from "/js/mc/guis/GUIPauseMenu";
-import GUIOptions from "/js/mc/guis/GUIOptions";
-import InGameHud from "/js/mc/renderer/overlay/InGameHud";
-import HudPlayerList from "/js/mc/renderer/overlay/HudPlayerList";
-import HudScreenEffects from "/js/mc/renderer/overlay/overlays/HudScreenEffects";
-import ScreenEffects from "/js/mc/renderer/overlay/overlays/ScreenEffects";
 import { Mixin, WrapCall, WrapValue } from "webcraft";
+import { type GameSession, GUIOptions, GUIPauseMenu, HudPlayerList, HudScreenEffects, InGameHud, ScreenEffects } from "webcraft/game";
 import { feature } from "../core/feature";
+import { whileOn } from "../core/moments";
 import { playing } from "./playing";
 
 const percent = (value: number) => value + "%";
@@ -79,13 +74,12 @@ class TabEditor extends HudPlayerList {
 export const blur = feature("menu_blur");
 export const strength = blur.setting("strength", { label: "Blur Strength", default: 5, min: 0, max: 16, format: value => value + " px" });
 
-@Mixin
-class MenuBlur extends WebMC {
-    @WrapCall(WebMC, "set currentMenu", "gui.doBlur")
-    solar_blur(original: () => boolean) {
-        const normal = original();
-        const active = blur.on && (this.currentMenu instanceof GUIPauseMenu || this.currentMenu instanceof GUIOptions);
-        this["_menuBackground"].style.backdropFilter = active ? "blur(" + strength.value + "px)" : "";
-        return active ? strength.value > 0 : normal;
-    }
+/** The game blurs what is behind its menus on its own, with one strength for all of them. */
+function blurBehind({ menus }: GameSession) {
+    const { current } = menus, backdrop = menus["_backdrop"];
+    if (!backdrop) return;
+    const chosen = blur.on && (current instanceof GUIPauseMenu || current instanceof GUIOptions);
+    backdrop.style.backdropFilter = !chosen ? "" : strength.value ? "blur(" + strength.value + "px)" : "none";
 }
+whileOn(blur, "menu", blurBehind);
+for (const option of [blur.enabled, strength]) option.onChange(() => { if (playing) blurBehind(playing); });

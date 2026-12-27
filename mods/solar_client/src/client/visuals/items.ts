@@ -1,6 +1,5 @@
-import DroppedItemGeometry from "/js/mc/renderer/world/DroppedItemGeometry";
-import type JSONItemModel from "/js/mc/textures/model/JSONItemModel";
 import { Mixin } from "webcraft";
+import { DroppedItemGeometry, type JSONItemModel } from "webcraft/game";
 import { feature } from "../core/feature";
 import { playing } from "./playing";
 

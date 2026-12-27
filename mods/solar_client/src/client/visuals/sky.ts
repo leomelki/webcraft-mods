@@ -1,14 +1,6 @@
-import FogFrame, { type FogView } from "/js/mc/renderer/fog/modern/FogFrame";
-import NativeSkyFrame from "/js/mc/renderer/sky/modern/SkyFrame";
-import EnvironmentState from "/js/mc/renderer/visuals/EnvironmentState";
-import WeatherRenderer from "/js/mc/renderer/weather/WeatherRenderer";
-import EnvironmentAttributes from "/js/mc/world/modern/EnvironmentAttributes";
-import WorldClocks from "/js/mc/world/modern/WorldClocks";
-import NativeWorldEnvironment from "/js/mc/world/modern/WorldEnvironment";
-import WorldEnvironment from "/js/mc/world/WorldEnvironment";
 import { Mixin, WrapCall } from "webcraft";
+import { EnvironmentAttributes, EnvironmentState, FogFrame, SkyFrame, WeatherRenderer, WorldClocks, WorldEnvironment, type FogView } from "webcraft/game";
 import { feature } from "../core/feature";
-import { moveFog } from "./fog";
 
 const time = feature("time");
 const hour = time.setting("hour", {
@@ -55,7 +47,7 @@ class DrawnWeather extends WorldEnvironment {
 }
 /** The Nether and the End have no weather, so they get none. */
 const changeable = (environment: WorldEnvironment) =>
-    environment instanceof NativeWorldEnvironment && environment.prepared && environment.canHaveWeather;
+    environment instanceof WorldEnvironment && environment.prepared && environment.canHaveWeather;
 
 type Value = ReturnType<EnvironmentAttributes["value"]>;
 type Attribute = Parameters<EnvironmentAttributes["_timed"]>[0];
@@ -79,15 +71,14 @@ class DrawnColors extends EnvironmentAttributes {
 // These read the weather themselves while they draw.
 @Mixin
 class DrawnFog extends FogFrame {
-    override update(environment: NativeWorldEnvironment, view: FogView) {
+    override update(environment: WorldEnvironment, view: FogView) {
         const before = drawing;
         drawing = weather.on;
         try { super.update(environment, view); } finally { drawing = before; }
-        moveFog(this.data, view);
     }
 }
 @Mixin
-class DrawnSky extends NativeSkyFrame {
+class DrawnSky extends SkyFrame {
     override update(environment: WorldEnvironment, dimension: number, biome: number, partialTicks: number, flash: number) {
         const before = drawing;
         drawing = weather.on;

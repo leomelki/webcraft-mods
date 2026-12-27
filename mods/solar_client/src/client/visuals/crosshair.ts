@@ -1,5 +1,5 @@
-import NativeInGameHud from "/js/mc/renderer/overlay/modern/InGameHud";
 import { type Draw, type HudDrawing, HudNode, HudTools, Mixin, mod, rgba } from "webcraft";
+import { InGameHud } from "webcraft/game";
 import { feature } from "../core/feature";
 import { HUD_BACKGROUND } from "../core/theme";
 
@@ -114,13 +114,13 @@ function redraw() {
 for (const setting of [crosshair.enabled, shape, color, size, gap, thickness, opacity, dot, rim]) setting.onChange(redraw);
 
 @Mixin
-class Crosshair extends NativeInGameHud {
-    override async createCrosshair() {
-        own = await super.createCrosshair();
+class Crosshair extends InGameHud {
+    override async createCrosshair(sprites: Parameters<InGameHud["createCrosshair"]>[0]) {
+        own = await super.createCrosshair(sprites);
         // Both hang in one widget, so the game shows and hides them together.
         const both = new HudNode({ layout: { width: "100%", height: "100%" } });
         both.add(own);
-        mine = both.add(new HudTools(this._nativeInstance, this).draw(64, 64, draw => paint(draw, 32, 32),
+        mine = both.add(new HudTools(this._game, this).draw(64, 64, draw => paint(draw, 32, 32),
             { layout: { anchorX: .5, anchorY: .5, pivotX: .5, pivotY: .5 } }));
         redraw();
         return both;

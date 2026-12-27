@@ -1,6 +1,6 @@
 # Solar Client
 
-Arrange your HUD, draw a crosshair and save places in your singleplayer world. Solar Client 1.0.0 runs on WebCraft 26.4.1 and needs no other mods.
+Arrange your HUD, draw a crosshair and save places in your singleplayer world. Solar Client 1.1.0 runs on WebCraft 26.4.1 and needs no other mods.
 
 ## Install and open
 

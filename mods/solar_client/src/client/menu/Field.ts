@@ -1,5 +1,5 @@
-import HudTextInput from "/js/mc/renderer/hud/HudTextInput";
 import type { HudDrawing, HudTools } from "webcraft";
+import { HudTextInput } from "webcraft/game";
 import { type Color, theme } from "../core/theme";
 import { Brush } from "./Brush";
 import { drawField, faded, hovered, typing, usable } from "./look";

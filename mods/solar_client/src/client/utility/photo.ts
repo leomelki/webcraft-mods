@@ -1,9 +1,9 @@
-import type WebMC from "/js/mc/WebMC";
+import type { GameSession } from "webcraft/game";
 import { whileOn } from "../core/moments";
 import { feature } from "../core/feature";
 
 export const photo = feature("photo");
-let capture: WebMC | undefined, hidden = false;
+let capture: GameSession | undefined, hidden = false;
 function restore() {
     if (capture) capture.renderer.overlay.hudHidden = hidden;
     capture = undefined;
@@ -22,8 +22,8 @@ function saveFrame() {
     finally { restore(); }
 }
 photo.enabled.onChange(restore);
-photo.page.key("photo", { label: "Clean screenshot", default: "F8", onPress(instance) {
-    if (!photo.on || capture || instance.currentMenu) return;
+photo.page.key("photo", { label: "Clean screenshot", default: "F8", ready: () => photo.on, onPress(instance) {
+    if (capture) return;
     capture = instance;
     hidden = instance.renderer.overlay.hudHidden;
     instance.renderer.overlay.hudHidden = true;

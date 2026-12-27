@@ -7,6 +7,10 @@ import zipfile
 
 from catalog import GAME, ID, require, strict_json
 
+# The game reads the folder of its version and mod API. Raise the number when mods need changes although the game
+# version stays. The branch keeps the older folder, so a game that players still have goes on with mods that fit it.
+FEED = GAME + "-api2"
+
 
 def prepare(source, site):
     index = (source / "catalog.json").read_bytes()
@@ -26,7 +30,7 @@ def prepare(source, site):
             icon_hash = hashlib.sha256(icon).hexdigest()
             require(icon_hash == item["iconSha256"], f"{key}: icon digest mismatch")
             files[icon_hash + ".png"] = icon
-    directory = site / GAME
+    directory = site / FEED
     packages = directory / "packages"
     packages.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():

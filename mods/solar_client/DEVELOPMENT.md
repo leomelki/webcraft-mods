@@ -6,7 +6,7 @@ Solar is a client-only WebCraft mod. See the [build instructions](../../README.m
 
 1. Add an entry to [core/catalog.ts](src/client/core/catalog.ts). The ID identifies the feature in the game and saved profiles. Keep it stable. The label is the name players see, and optional keywords help them find it. Set `on` only for features that should start enabled.
 2. Call `feature(id)` once in the relevant module. Import that module from its area's entry point. [mod.ts](src/client/mod.ts) loads the areas before the menu.
-3. Register settings with `feature.setting`, shortcuts with `feature.page.key`, and buttons with `feature.action`. The feature already has an enable switch and a toggle key. A setting's local name gets the feature ID as a prefix.
+3. Register settings with `feature.setting`, shortcuts with `feature.page.key`, and buttons with `feature.action`. The feature already has an enable switch and a toggle key. A setting's local name gets the feature ID as a prefix. Give a shortcut that needs its feature `ready: () => feature.on`, so other mods and the browser get the key while the feature is off.
 4. Use [readout](src/client/core/readout.ts) for one line and [Widget](src/client/core/widget.ts) for custom HUD elements. Update the node’s desired size when the content changes. WebCraft measures all visible widgets after the tick, so individual readouts do not need to request a layout pass. For non-HUD work, `whileOn` in [core/moments.ts](src/client/core/moments.ts) subscribes only while enabled.
 5. Add a gameplay test in [tests](tests). Check the enabled and disabled behavior, restore any changed settings and capture the result for visible changes. [catalog.ts](tests/catalog.ts) checks registration and shortcut ownership.
 
@@ -19,6 +19,8 @@ Solar is a client-only WebCraft mod. See the [build instructions](../../README.m
 [core/layout.ts](src/client/core/layout.ts) computes HUD positions without any game or renderer dependencies. The widget adapter supplies the desired size, visibility and saved anchor of each slot. A change to one of these inputs or to the viewport triggers a new layout. Saved positions take priority, and automatic positions are committed only after the fit is chosen. Keep the saved anchor immutable and use `Widget.move` to replace it.
 
 [menu/geometry.ts](src/client/menu/geometry.ts) computes panel, list and settings bounds. [toolbar.ts](src/client/menu/toolbar.ts) and [settingsHeader.ts](src/client/menu/settingsHeader.ts) keep drawing and hit testing together.
+
+[world/overlay.ts](src/client/world/overlay.ts) draws marks and lines in the world with `mod.scene`, in one flat color. `drawWhileOn` adds them with the feature and removes them with it. Several files may override the same game method. Each one calls `super`.
 
 ## Menu structure
 

@@ -1,5 +1,5 @@
-import LocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
 import { Mixin } from "webcraft";
+import { LocalPlayer } from "webcraft/game";
 import { strength } from "./mod";
 
 @Mixin

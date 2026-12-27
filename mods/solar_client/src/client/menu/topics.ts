@@ -1,5 +1,6 @@
 import type { ConfigPage, KeyBind, Setting } from "webcraft";
 import { categories, type Category } from "../core/catalog";
+import { isKey, isSetting, labelOf } from "../core/keys";
 import { features, type Feature } from "../core/feature";
 import { widgetFor } from "../core/widget";
 import { menuPage, performancePage, controlsPage } from "./options";
@@ -23,7 +24,7 @@ export const groupOf = (topic: Topic): Group => topic.options.category ?? "menu"
 function settingsTab(id: string, page: ConfigPage): Topic {
     return {
         id, page, options: page.options,
-        get settings() { return page.entries.filter((entry): entry is Setting<unknown> => typeof entry !== "function" && "changed" in entry); }
+        get settings() { return page.entries.filter(isSetting); }
     };
 }
 
@@ -36,14 +37,12 @@ export function entriesOf(topic: Topic): (Setting<unknown> | KeyBind)[] {
     if (topic === controls) {
         const bindings: KeyBind[] = [];
         for (const { page } of [...features, ...settingsTabs]) {
-            for (const entry of page.entries) {
-                if (typeof entry !== "function" && "rebind" in entry) bindings.push(entry);
-            }
+            bindings.push(...page.entries.filter(isKey));
         }
         return bindings;
     }
     return topic.page.entries.filter((entry): entry is Setting<unknown> | KeyBind =>
-        typeof entry !== "function" && !("entries" in entry) && entry !== topic.enabled);
+        isKey(entry) || isSetting(entry) && entry !== topic.enabled);
 }
 
 function matches(feature: Feature, filter: Filter): boolean {
@@ -63,7 +62,7 @@ function textOf(topic: Topic) {
     if (cached) return cached;
     const { label, keywords = "", description = "" } = topic.options;
     const name = (label + " " + keywords).toLowerCase();
-    const fields = entriesOf(topic).map(entry => entry.options.label);
+    const fields = entriesOf(topic).map(entry => isKey(entry) ? labelOf(entry) : entry.options.label);
     const details = [name, description, names[groupOf(topic)], ...fields].join(" ").toLowerCase();
     const text = { name, details };
     searchText.set(topic, text);

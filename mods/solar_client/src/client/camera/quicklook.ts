@@ -1,4 +1,4 @@
-import { CameraView } from "/js/mc/client/GameSettings";
+import { CameraView } from "webcraft/game";
 import { feature } from "../core/feature";
 import { whileOn } from "../core/moments";
 import { Hold, sticky } from "./hold";

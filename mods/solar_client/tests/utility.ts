@@ -1,7 +1,5 @@
 import { test } from "webcraft/test";
-import GUIContainer from "/js/mc/guis/inventories/GUIContainer";
-import HudContainerScreen from "/js/mc/renderer/overlay/containers/HudContainerScreen";
-import HudItemTooltip from "/js/mc/renderer/overlay/containers/HudItemTooltip";
+import { GUIContainer, HudItemTooltip, MenuScreen } from "webcraft/game";
 import { scroll } from "../src/client/utility/tooltips";
 import { preview } from "../src/client/utility/preview";
 import { latch, quick, messages, notes } from "../src/client/utility/register";
@@ -70,9 +68,9 @@ test("inspect a packed shulker and scroll its contents", async t => {
         const slots = Array.from({ length: 27 }, (_, i) => '{slot:' + i + ',item:{id:"minecraft:apple",count:2}}');
         await t.hold("shulker_box[container=[" + slots.join(",") + "]]");
         await t.press("inventory");
-        const menu = t.game.currentMenu as GUIContainer;
-        await t.until(() => menu instanceof GUIContainer && menu.screen instanceof HudContainerScreen, "inventory open");
-        const screen = menu.screen as HudContainerScreen;
+        const menu = t.game.menus.current as GUIContainer;
+        await t.until(() => menu instanceof GUIContainer && menu.screen instanceof MenuScreen, "inventory open");
+        const screen = menu.screen as MenuScreen;
         const [x,y] = screen.slotPoint(36);
         t.game.renderer.overlay.hud.scene.pointer("move", 77, x, y, "mouse", {});
         const tip = screen.children.find(node => node instanceof HudItemTooltip);

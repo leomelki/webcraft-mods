@@ -1,7 +1,5 @@
-import type { FogView } from "/js/mc/renderer/fog/modern/FogFrame";
-import PlayerInventory from "/js/mc/client/inventories/PlayerInventory";
-import CameraState from "/js/mc/renderer/engine/modern/CameraState";
 import { Mixin } from "webcraft";
+import { CameraState, PlayerInventory, type FogView } from "webcraft/game";
 import { feature } from "../core/feature";
 import { whileOn } from "../core/moments";
 import { Hold, sticky } from "./hold";

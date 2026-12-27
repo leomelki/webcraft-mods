@@ -1,12 +1,12 @@
-import type WebMC from "/js/mc/WebMC";
 import { Mixin, Moments } from "webcraft";
+import type { GameSession, GUI } from "webcraft/game";
 import type { Feature } from "./feature";
 
-type Run = (game: WebMC, partialTicks: number) => void;
-type Moment = "joined" | "left" | "tick" | "frame";
+type Run = (game: GameSession, partialTicks: number) => void;
+type Moment = "joined" | "left" | "tick" | "frame" | "menu";
 
 /** Replaced when it changes and never edited, so a feature may switch itself off while its moment runs. */
-const lists: Record<Moment, readonly Run[]> = { joined: [], left: [], tick: [], frame: [] };
+const lists: Record<Moment, readonly Run[]> = { joined: [], left: [], tick: [], frame: [], menu: [] };
 
 /** Run something at a moment of the game. Returns a function that stops it. */
 export function on(moment: Moment, run: Run) {
@@ -25,7 +25,7 @@ export function whileOn(feature: Feature, moment: Moment, run: Run) {
     feature.enabled.onChange(follow);
 }
 
-function play(moment: Moment, game: WebMC, partialTicks: number) {
+function play(moment: Moment, game: GameSession, partialTicks: number) {
     const list = lists[moment];
     for (let i = 0; i < list.length; i++) {
         try { list[i](game, partialTicks); } catch (error) {
@@ -37,14 +37,11 @@ function play(moment: Moment, game: WebMC, partialTicks: number) {
     }
 }
 
-/**
- * The only mixin of Moments in this mod. The mod system gives two overrides of one method the same name when both
- * are in the same mod, and then one calls itself for ever. So each method of the game is overridden in one file.
- */
 @Mixin
 class SolarMoments extends Moments {
-    static override joined(game: WebMC) { super.joined(game); play("joined", game, 0); }
-    static override left(game: WebMC) { super.left(game); play("left", game, 0); }
-    static override tick(game: WebMC) { super.tick(game); play("tick", game, 0); }
-    static override frame(game: WebMC, partialTicks: number) { super.frame(game, partialTicks); play("frame", game, partialTicks); }
+    static override joined(game: GameSession) { super.joined(game); play("joined", game, 0); }
+    static override left(game: GameSession) { super.left(game); play("left", game, 0); }
+    static override tick(game: GameSession) { super.tick(game); play("tick", game, 0); }
+    static override menu(game: GameSession, menu: GUI | undefined) { super.menu(game, menu); play("menu", game, 0); }
+    static override frame(game: GameSession, partialTicks: number) { super.frame(game, partialTicks); play("frame", game, partialTicks); }
 }

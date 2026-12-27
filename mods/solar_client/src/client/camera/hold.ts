@@ -1,5 +1,5 @@
-import type WebMC from "/js/mc/WebMC";
 import type { KeyBind, Setting } from "webcraft";
+import type { GameSession } from "webcraft/game";
 import type { Feature } from "../core/feature";
 import { on } from "../core/moments";
 
@@ -8,11 +8,12 @@ export class Hold {
     readonly key: KeyBind;
     private _switched = false;
     constructor(private readonly _feature: Feature, name: string, label: string, code: string,
-        private readonly _sticky: Setting<boolean>, start?: (game: WebMC) => void) {
+        private readonly _sticky: Setting<boolean>, start?: (game: GameSession) => void) {
         this.key = _feature.page.key(name, {
             label, default: code,
+            // While the feature is off, the key belongs to others.
+            ready: () => _feature.on,
             onPress: game => {
-                if (!_feature.on) return;
                 this._switched = !this._switched;
                 if (this.active) start?.(game);
             }

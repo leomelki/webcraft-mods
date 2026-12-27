@@ -1,6 +1,6 @@
-import HudViewport from "/js/mc/renderer/hud/HudViewport";
 import { settingChanges } from "/js/mc/mods/Registry";
 import type { HudDrawing, HudNode, HudTools } from "webcraft";
+import { HudViewport } from "webcraft/game";
 import { places } from "../world/places";
 import { general, groups, settingsTabs, shownTopics, type Filter, type Group, type Sort, type Topic } from "./topics";
 import { theme } from "../core/theme";
@@ -260,10 +260,10 @@ export class SolarMenu extends SolarScreen {
     }
 
     openLayout(topic?: Topic) {
-        this.game.currentMenu = new LayoutEditor(this.game, this, target => {
-            this.game.currentMenu = this;
+        this.game.menus.open(new LayoutEditor(this.game, this, target => {
+            this.game.menus.open(this);
             this.shortcut(target);
-        }, menuKey.code, topic && widgetFor(topic.id));
+        }, menuKey.binding, topic && widgetFor(topic.id)));
     }
 
     private _toggle(topic: Topic) {
@@ -399,7 +399,7 @@ export class SolarMenu extends SolarScreen {
             }
             return true;
         }
-        if (event.code === menuKey.code) {
+        if (event.code === menuKey.binding) {
             if (!event.repeat) { this._reading = false; this.close(); }
             return true;
         }
@@ -467,11 +467,11 @@ export class SolarMenu extends SolarScreen {
 export const menuKey = menuPage.key("menu", {
     label: "Open the Solar menu", default: "ShiftRight",
     onPress: game => {
-        const previous = game.currentMenu;
-        game.currentMenu = new LayoutEditor(game, previous, target => {
+        const previous = game.menus.current;
+        game.menus.open(new LayoutEditor(game, previous, target => {
             const menu = new SolarMenu(game, previous);
-            game.currentMenu = menu;
+            game.menus.open(menu);
             menu.shortcut(target);
-        }, menuKey.code);
+        }, menuKey.binding));
     }
 });

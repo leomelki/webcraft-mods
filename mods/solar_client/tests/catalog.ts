@@ -1,6 +1,7 @@
 import { test } from "webcraft/test";
 import { catalog } from "../src/client/core/catalog";
 import { features } from "../src/client/core/feature";
+import { isKey } from "../src/client/core/keys";
 import { readLayout, widgets } from "../src/client/core/widget";
 import { entriesOf, settingsTabs, shownTopics } from "../src/client/menu/topics";
 
@@ -16,13 +17,13 @@ test("the release catalog matches live features and their controls", t => {
         t.check(!entries.includes(feature.enabled), feature.id + " has one switch in the page header");
         t.check(feature.settings.every(setting => entries.includes(setting)), feature.id + " exposes all its settings");
         t.check(!bindings.includes(feature.toggle), feature.id + " toggle is handled by the gear dialog");
-        for (const entry of entries) if ("rebind" in entry)
+        for (const entry of entries) if (isKey(entry))
             t.check(bindings.includes(entry), entry.id + " is also available on the Controls tab");
     }
     const hud = shownTopics("", "hud", "HUD", "Default", []);
     t.equal(hud.map(f => f.id).sort().join(), widgets.map(w => w.feature.id).sort().join(), "HUD contains exactly the movable features");
     t.equal(shownTopics("frame rate", "world", "Server", "Default", [])[0].id, "fps", "search uses player terminology regardless of the active filter");
-    t.check(entriesOf(features.find(f => f.id === "stopwatch")).some(e => "rebind" in e && e.id.endsWith(":stopwatch_key")),
+    t.check(entriesOf(features.find(f => f.id === "stopwatch")).some(e => isKey(e) && e.id.endsWith(":stopwatch_key")),
         "stopwatch owns its shortcut");
 });
 

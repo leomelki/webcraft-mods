@@ -1,8 +1,10 @@
-import { keys, settings } from "/js/mc/mods/Registry";
 import { mod } from "webcraft";
+import { features } from "../core/feature";
+import { isKey, isSetting } from "../core/keys";
 import { type Place } from "../core/layout";
 import { restoreLayout, widgets } from "../core/widget";
 import { drawing, restoreDrawing } from "../visuals/crosshair";
+import { controlsPage, menuPage, performancePage } from "./options";
 
 const pins = (value: unknown): string[] => Array.isArray(value) ? value.filter(id => typeof id === "string") : [];
 export const favorites = mod.stored<string[]>("favorites", []);
@@ -29,11 +31,15 @@ if (!Array.isArray(stored?.profiles) || !stored.profiles.length ||
 }
 export const profiles = library.value;
 
+const entries = () => [...features.map(feature => feature.page), menuPage, performancePage, controlsPage].flatMap(page => page.entries);
+const allSettings = () => entries().filter(isSetting);
+const allKeys = () => [...features.map(feature => feature.toggle), ...entries().filter(isKey)];
+
 // The live settings already persist individually. Freeze them only when leaving a profile.
 function capture(): Snapshot {
     return {
-        settings: Object.fromEntries(settings.filter(s => s.mod === mod.id && s.changed).map(s => [s.id, s.value])),
-        bindings: Object.fromEntries(keys.filter(k => k.mod === mod.id && k.code !== k.options.default).map(k => [k.id, k.code])),
+        settings: Object.fromEntries(allSettings().filter(s => s.changed).map(s => [s.id, s.value])),
+        bindings: Object.fromEntries(allKeys().filter(k => k.changed).map(k => [k.id, k.binding])),
         places: Object.fromEntries(widgets.filter(w => w.moved).map(w => [w.feature.id, { ...w.place }])),
         pins: [...favorites.value],
         crosshair: drawing()
@@ -54,16 +60,14 @@ export function switchProfile(index: number) {
     profiles.active = index;
     library.save();
     const snapshot = next.snapshot, preset = snapshot ? undefined : presets[next.preset];
-    for (const setting of settings) {
-        if (setting.mod !== mod.id) continue;
+    for (const setting of allSettings()) {
         const id = setting.id.slice(mod.id.length + 1);
         setting.set(snapshot?.settings?.[setting.id] ?? preset?.[id] ?? setting.options.default);
     }
-    for (const key of keys) {
-        if (key.mod !== mod.id) continue;
+    for (const key of allKeys()) {
         const binding = snapshot?.bindings?.[key.id];
-        const code = typeof binding === "string" && binding ? binding : key.options.default;
-        if (key.code !== code) key.rebind(code);
+        if (typeof binding === "string" && binding) key.binding = binding;
+        else key.reset();
     }
     restoreLayout(snapshot?.places);
     favorites.value = pins(snapshot?.pins);

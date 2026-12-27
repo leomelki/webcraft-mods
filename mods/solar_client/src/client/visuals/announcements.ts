@@ -1,16 +1,5 @@
-import type BossBars from "/js/mc/client/server/BossBars";
-import type Titles from "/js/mc/client/server/Titles";
-import type ChatController from "/js/mc/client/chat/ChatController";
-import type Language from "/js/mc/client/localization/Language";
-import type Scoreboard from "/js/mc/client/scoreboard/Scoreboard";
-import type HudFont from "/js/mc/renderer/hud/HudFont";
-import type { HudLayout } from "/js/mc/renderer/hud/HudNode";
-import type { HudRegion } from "/js/mc/renderer/hud/HudTexture";
-import type BossArtwork from "/js/mc/renderer/overlay/BossArtwork";
-import HudBossOverlay from "/js/mc/renderer/overlay/HudBossOverlay";
-import HudScoreboard from "/js/mc/renderer/overlay/HudScoreboard";
-import HudTitles from "/js/mc/renderer/overlay/HudTitles";
 import { type HudNode, Mixin, type Setting } from "webcraft";
+import { HudBossOverlay, HudScoreboard, HudTitles, type BossArtwork, type BossBars, type ChatController, type HudFont, type HudLayout, type HudRegion, type Language, type Scoreboard, type Titles } from "webcraft/game";
 import type { FeatureId } from "../core/catalog";
 import { feature, type Feature } from "../core/feature";
 

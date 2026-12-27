@@ -1,5 +1,5 @@
-import type WebMC from "/js/mc/WebMC";
 import { rgba, type Draw, type HudDrawing, type HudTools, type Setting } from "webcraft";
+import type { GameSession } from "webcraft/game";
 import type { Feature } from "./feature";
 import type { Place } from "./layout";
 import { HUD_BACKGROUND, HUD_TEXT } from "./theme";
@@ -48,7 +48,7 @@ export function appearance(feature: Feature) {
 }
 
 /** A line of text on a small plate. Changing a setting invalidates even a stationary value. */
-export function readout(feature: Feature, home: Omit<Place, "scale">, read: (game: WebMC) => string) {
+export function readout(feature: Feature, home: Omit<Place, "scale">, read: (game: GameSession) => string) {
     const brackets = feature.setting("brackets", { label: "Brackets", default: false });
     const tint = feature.setting("bracket_color", { label: "Bracket Color", default: "#ffffff", color: true, showIf: () => brackets.value });
     const style = appearance(feature);

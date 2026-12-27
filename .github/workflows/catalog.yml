@@ -48,12 +48,12 @@ jobs:
             (cd "$1" && bash "$GITHUB_WORKSPACE/tools/publish-discover.sh" "$RUNNER_TEMP/remote.git" "$GITHUB_SHA")
           }
           publish "$RUNNER_TEMP/feed"
-          mkdir -p "$RUNNER_TEMP/second/26.4.1"
-          echo '{}' > "$RUNNER_TEMP/second/26.4.1/index.json"
+          mkdir -p "$RUNNER_TEMP/second/26.4.1-api2"
+          echo '{}' > "$RUNNER_TEMP/second/26.4.1-api2/index.json"
           publish "$RUNNER_TEMP/second"
-          git --git-dir="$RUNNER_TEMP/remote.git" show discover:26.4.1/index.json | cmp - "$RUNNER_TEMP/second/26.4.1/index.json"
-          for file in "$RUNNER_TEMP/feed"/26.4.1/packages/*; do
-            git --git-dir="$RUNNER_TEMP/remote.git" show "discover:26.4.1/packages/${file##*/}" | cmp - "$file"
+          git --git-dir="$RUNNER_TEMP/remote.git" show discover:26.4.1-api2/index.json | cmp - "$RUNNER_TEMP/second/26.4.1-api2/index.json"
+          for file in "$RUNNER_TEMP/feed"/26.4.1-api2/packages/*; do
+            git --git-dir="$RUNNER_TEMP/remote.git" show "discover:26.4.1-api2/packages/${file##*/}" | cmp - "$file"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

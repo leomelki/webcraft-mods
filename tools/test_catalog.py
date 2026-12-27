@@ -7,7 +7,7 @@ import unittest
 import zipfile
 
 from catalog import build, version
-from discover import prepare
+from discover import FEED, prepare
 
 
 class PackageTests(unittest.TestCase):
@@ -157,7 +157,7 @@ class PackageTests(unittest.TestCase):
             (self.root / name).write_bytes(data)
         site = self.root / "site"
         prepare(self.root, site)
-        folder = site / "26.4.1"
+        folder = site / FEED
         self.assertEqual((folder / "index.json").read_bytes(), (self.root / "catalog.json").read_bytes())
         index = json.loads((folder / "index.json").read_bytes())
         self.assertEqual((index["game"], index["schema"]), ("26.4.1", 1))

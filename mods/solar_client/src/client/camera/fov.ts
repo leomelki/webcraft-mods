@@ -1,6 +1,5 @@
-import LocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
-import PlayerViewFov from "/js/mc/entities/modern/PlayerViewFov";
 import { Mixin, Priority } from "webcraft";
+import { ItemUseAction, LocalPlayer, PlayerViewFov } from "webcraft/game";
 import { feature } from "../core/feature";
 
 const view = feature("fov");
@@ -29,8 +28,8 @@ class ChosenView extends LocalPlayer {
 
 @Mixin
 class ChosenAim extends PlayerViewFov {
-    static override usingItem(modifier: number, itemName: string | undefined, ticks: number, firstPerson: boolean) {
-        const all = super.usingItem(modifier, itemName, ticks, firstPerson);
-        return view.on && itemName === "minecraft:bow" ? modifier * scaled(all / modifier, bow.value) : all;
+    static override usingItem(modifier: number, pose: ItemUseAction, ticks: number, firstPerson: boolean) {
+        const all = super.usingItem(modifier, pose, ticks, firstPerson);
+        return view.on && pose === ItemUseAction.BOW ? modifier * scaled(all / modifier, bow.value) : all;
     }
 }

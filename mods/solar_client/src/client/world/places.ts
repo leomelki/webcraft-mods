@@ -1,5 +1,5 @@
 import { mod, rgba, type HudText } from "webcraft";
-import type WebMC from "/js/mc/WebMC";
+import type { GameSession } from "webcraft/game";
 import { feature } from "../core/feature";
 import { Widget } from "../core/widget";
 import { HUD_BACKGROUND } from "../core/theme";
@@ -14,11 +14,11 @@ for (const [key, points] of Object.entries(saved.value)) {
         /^#[0-9a-f]{6}$/i.test(p.color) && [p.x, p.y, p.z].every(Number.isSafeInteger));
 }
 
-const scope = (game: WebMC) => JSON.stringify([game.localWorld?.id, game.world.dimension]);
-export const pointCount = (game: WebMC) => saved.value[scope(game)]?.length ?? 0;
+const scope = (game: GameSession) => JSON.stringify([game.localWorld?.id, game.world.dimension]);
+export const pointCount = (game: GameSession) => saved.value[scope(game)]?.length ?? 0;
 
 /** Both the shortcut and Solar's Waypoints page use the first point as the current destination. */
-export function waypoints(game: WebMC) {
+export function waypoints(game: GameSession) {
     const points = saved.value[scope(game)] ??= [];
     return {
         all: points as readonly Point[],

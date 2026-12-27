@@ -1,5 +1,5 @@
-import type HudScene from "/js/mc/renderer/hud/HudScene";
 import type { HudNode } from "webcraft";
+import type { HudScene } from "webcraft/game";
 import { theme, type Transition } from "../core/theme";
 import { motion, motionEffects } from "./options";
 

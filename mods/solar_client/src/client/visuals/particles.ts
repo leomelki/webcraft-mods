@@ -1,9 +1,5 @@
-import NativeBlockDebris from "/js/mc/renderer/interaction/modern/BlockDebris";
-import type { BlockTarget } from "/js/mc/world/BlockRaycaster";
-import type { ParticleSpawn } from "/js/mc/renderer/particles/ParticleBatch";
-import NativeParticleBatch from "/js/mc/renderer/particles/modern/ParticleBatch";
-import type World from "/js/mc/world/World";
 import { Mixin } from "webcraft";
+import { BlockDebris, ParticleBatch, type BlockTarget, type ParticleSpawn, type World } from "webcraft/game";
 import { feature } from "../core/feature";
 
 const particles = feature("particles");
@@ -16,7 +12,7 @@ let breaking = false;
 let owed = 0, owedPieces = 0;
 
 @Mixin
-class BlockPieces extends NativeBlockDebris {
+class BlockPieces extends BlockDebris {
     override emit(x: number, y: number, z: number, state: number, target?: BlockTarget) {
         breaking = true;
         try { super.emit(x, y, z, state, target); } finally { breaking = false; }
@@ -32,7 +28,7 @@ function due() {
 }
 
 @Mixin
-class ParticleAmount extends NativeParticleBatch {
+class ParticleAmount extends ParticleBatch {
     override spawn(world: World, spawn: ParticleSpawn) {
         if (!particles.on) return super.spawn(world, spawn);
         const { velocityX, velocityY, velocityZ } = spawn;

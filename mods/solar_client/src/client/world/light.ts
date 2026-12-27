@@ -1,46 +1,48 @@
+import type { GameSession, SceneObject } from "webcraft/game";
 import { feature } from "../core/feature";
 import { ACCENT, DEEP_ACCENT } from "../core/theme";
-import { Overlay } from "./overlay";
+import { drawWhileOn, dye, flat } from "./overlay";
 
 export const light = feature("light");
 const size = 11, cells = size * size;
-const states = new Uint8Array(cells);
-const geometry = { positions: new Float32Array(cells * 12), colors: new Float32Array(cells * 16), uvs: new Float32Array(cells * 8) };
+/** A square on the floor of a cell. All marks share it, so the game draws them at once. */
+const square = {
+    positions: new Float32Array([.37, .012, .63, .63, .012, .63, .63, .012, .37, .37, .012, .37]),
+    uvs: new Float32Array(8), indexes: [0, 1, 2, 0, 2, 3]
+};
 
-// One quad per cell. Unmarked cells collapse to a point. Only upload changed buffers.
-function mark(index: number, state: number, x: number, z: number) {
-    states[index] = state;
-    const pos = geometry.positions;
-    if (!state) { pos.fill(0, index * 12, index * 12 + 12); return; }
-    const color = state === 2 ? DEEP_ACCENT : ACCENT;
-    for (let i = 0; i < 4; i++) {
-        const vertex = index * 4 + i;
-        pos[vertex * 3] = x + (i % 2 ? .63 : .37);
-        pos[vertex * 3 + 1] = .012;
-        pos[vertex * 3 + 2] = z + (i < 2 ? .63 : .37);
-        geometry.colors.set(color, vertex * 4);
-        geometry.colors[vertex * 4 + 3] = .76;
-    }
+/** 0 is no mark, 1 a place that only the sky lights, 2 one where it is dark now. */
+export function markAt({ world }: GameSession, x: number, y: number, z: number) {
+    if (!world.isBlockColumnLoaded(x, z)) return 0;
+    const { fullCube, opaque } = world.blockStates, floor = world.getBlockCompleteId(x, y - 1, z);
+    if (!fullCube[floor] || !opaque[floor] || world.getBlockCompleteId(x, y, z) || world.getBlockCompleteId(x, y + 1, z)) return 0;
+    return world.getRawLight(x, y, z) & 15 ? 0 : world.getLightLevel(x, y, z) <= 7 ? 2 : 1;
 }
 
-export const floorMarks = new Overlay(light, ({ player, world }, overlay) => {
-    const x = Math.floor(player.x), z = Math.floor(player.z), y = Math.floor(player.y);
-    const blocks = world.blockStates;
-    let dirty = false, any = false;
-    // Fixed budget: 121 foot-level cells with headroom and both light channels.
-    for (let i = 0; i < cells; i++) {
-        const dx = i % size - 5, dz = Math.floor(i / size) - 5, a = x + dx, b = z + dz;
-        let state = 0;
-        if (world.isBlockColumnLoaded(a, b)) {
-            const floor = world.getBlockCompleteId(a, y - 1, b);
-            if (blocks.fullCube[floor] && blocks.opaque[floor] && !world.getBlockCompleteId(a, y, b) &&
-                !world.getBlockCompleteId(a, y + 1, b)) {
-                if (!(world.getRawLight(a, y, b) & 15)) state = world.getLightLevel(a, y, b) <= 7 ? 2 : 1;
-            }
+drawWhileOn(light, (layer, game) => {
+    const marks: (SceneObject | undefined)[] = [], states = new Uint8Array(cells), painted = new Uint8Array(cells);
+    let tick = -1, x = 0, y = 0, z = 0;
+    function scan() {
+        const { player } = game, nextX = Math.floor(player.x) - 5, nextY = Math.floor(player.y), nextZ = Math.floor(player.z) - 5;
+        const moved = nextX !== x || nextY !== y || nextZ !== z;
+        x = nextX; y = nextY; z = nextZ;
+        // Fixed budget: 121 foot-level cells with headroom and both light channels.
+        for (let i = 0; i < cells; i++) {
+            const a = x + i % size, b = z + Math.floor(i / size), state = states[i] = markAt(game, a, y, b);
+            let mark = marks[i];
+            if (mark ? moved : state) (mark ??= marks[i] = flat(layer, game, square)).teleport(a, y, b);
+            if (!state || painted[i] === state) continue;
+            painted[i] = state;
+            dye(mark, state === 2 ? DEEP_ACCENT : ACCENT, .76);
         }
-        if (state) any = true;
-        if (states[i] !== state) { mark(i, state, dx, dz); dirty = true; }
     }
-    if (!any) overlay.hide();
-    else overlay.show(geometry, x, y, z, dirty);
+    return () => {
+        // Blocks and light change with the ticks. The frames between them have nothing new.
+        if (tick !== game.ticks) { tick = game.ticks; scan(); }
+        const visible = !game.renderer.overlay.hudHidden;
+        for (let i = 0; i < cells; i++) {
+            const mark = marks[i];
+            if (mark) mark.shown = visible && states[i] > 0;
+        }
+    };
 });

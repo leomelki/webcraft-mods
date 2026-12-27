@@ -1,10 +1,8 @@
 import { test, type TestContext } from "webcraft/test";
 import { mod } from "webcraft";
+import { drawnBy, placeOf, shownBy } from "./scene";
 import { on } from "../src/client/core/moments";
-import { railsOverlay } from "../src/client/world/borders";
-import type RenderableWorldObject from "/js/mc/renderer/engine/RenderableWorldObject";
-import type RenderableObject from "/js/mc/renderer/engine/RenderableObject";
-import { floorMarks } from "../src/client/world/light";
+import { markAt } from "../src/client/world/light";
 import { inspect, fuse, horse as saddle } from "../src/client/world/register";
 import { surface, borders, light } from "../src/client/world/terrain";
 import { SolarMenu } from "../src/client/menu/SolarMenu";
@@ -12,18 +10,13 @@ import { mark } from "../src/client/menu/register";
 import { places, pointCount } from "../src/client/world/places";
 import { widgets } from "../src/client/core/widget";
 
-function visibleAt(t: TestContext, mesh: RenderableWorldObject, x: number, y: number, z: number) {
-    const engine = t.game.renderer;
-    const { scene } = engine as typeof engine & { scene: { otherElements: RenderableWorldObject[] } };
-    return !!mesh && scene.otherElements.includes(mesh) && mesh.x === x && mesh.y === y && mesh.z === z &&
-        (mesh as RenderableObject).prepareVisibility(engine.getCacheFrustum(), undefined, engine.sectionVisibility);
-}
-
-function checkMeshes(t: TestContext) {
-    const { player } = t.game;
-    const x = Math.floor(player.x), y = Math.floor(player.y), z = Math.floor(player.z);
-    t.check(visibleAt(t, floorMarks.object, x, y, z), "floor mesh is in view at the player's feet");
-    t.check(visibleAt(t, railsOverlay.object, x & ~15, y & ~1, z & ~15), "rails are in view in this chunk");
+function checkOverlays(t: TestContext) {
+    const { player } = t.game, x = Math.floor(player.x), y = Math.floor(player.y), z = Math.floor(player.z);
+    const marks = shownBy(t, "light").map(placeOf);
+    t.check(marks.length > 0 && marks.every(([a, b, c]) => Math.abs(a - x) <= 5 && b === y && Math.abs(c - z) <= 5 && markAt(t.game, a, b, c) > 0),
+        marks.length + " floors around the player are marked, and only those");
+    const lines = shownBy(t, "borders");
+    t.check(lines.length === 2 && lines.every(line => placeOf(line).join() === [x & ~15, y & ~1, z & ~15].join()), "rails are around this chunk");
 }
 
 // Sample just below the crosshair, while the drawing buffer is still available.
@@ -68,20 +61,20 @@ function measure(label: string, tick: () => void) {
 
 test("mark a place and read loaded terrain", async t => {
     const features = [places, surface, borders, light, inspect];
-    const code = mark.code;
+    const code = mark.binding;
     try {
         const before = pointCount(t.game);
         await t.press(code);
-        t.check(!(t.game.currentMenu instanceof SolarMenu), "disabled list stays shut");
+        t.check(!(t.game.menus.current instanceof SolarMenu), "disabled list stays shut");
         t.equal(pointCount(t.game), before, "disabled shortcut adds nothing");
-        if (t.game.currentMenu) {
+        if (t.game.menus.current) {
             // A second mod can own the same default binding.
             await t.close();
-            mark.rebind("KeyM");
+            mark.binding = "KeyM";
         }
         for (const f of features) f.enabled.set(true);
-        await t.press(mark.code);
-        t.check(t.game.currentMenu instanceof SolarMenu && t.game.currentMenu.topic === places, "shortcut opens the Solar waypoints page");
+        await t.press(mark.binding);
+        t.check(t.game.menus.current instanceof SolarMenu && t.game.menus.current.topic === places, "shortcut opens the Solar waypoints page");
         await t.tap("Add");
         await t.close();
         const [x,y,z] = t.spot(3, 0);
@@ -93,35 +86,31 @@ test("mark a place and read loaded terrain", async t => {
         await t.screenshot("terrain");
         await t.look(x + 1.5, y, z + .5);
         await t.screenshot("floors");
-        checkMeshes(t);
-        const rails = railsOverlay.object;
-        // Recreate the previous matrix-only placement. Its drawing origin is right,
-        // but the renderer tests the bounds at (0,0,0). The next tick restores it.
-        const { x: rx, y: ry, z: rz } = rails;
-        rails.teleport(0, 0, 0);
-        rails.setViewMatrix([1,0,0,0, 0,1,0,0, 0,0,1,0, rx,ry,rz,1]);
-        t.check(!visibleAt(t, rails, rx, ry, rz), "matrix-only placement fails the visibility check");
-        await t.ticks(2);
-        checkMeshes(t);
+        checkOverlays(t);
         const map = widgets.find(w => w.feature === surface).entry;
         measure("Surface", () => map.options.tick(map.node, t.game));
-        measure("Dark floors", () => floorMarks.tick(t.game));
-        await t.press(mark.code);
+        await t.press(mark.binding);
         await t.tap("Delete");
         await t.tap("Confirm");
         await t.close();
         await t.ticks(2);
         t.equal(widgets.find(w => w.feature === places).entry.node.opacity, 0, "marker removed");
+        const chunk = Math.floor(t.game.player.x) >> 4, [first] = shownBy(t, "borders");
         await t.command("tp @s ~-5 ~ ~");
-        await t.until(() => Math.floor(t.game.player.x) < rx, "crossed the west border");
+        await t.until(() => Math.floor(t.game.player.x) >> 4 < chunk, "crossed the west border");
         await t.ticks(3);
-        checkMeshes(t);
-        t.check(rails === railsOverlay.object, "same mesh follows the player");
+        checkOverlays(t);
+        t.check(first === shownBy(t, "borders")[0], "the same rails follow the player");
+        t.game.renderer.overlay.hudHidden = true;
+        await t.ticks(2);
+        t.check(!shownBy(t, "light").length && !shownBy(t, "borders").length, "they hide with the HUD");
+        t.game.renderer.overlay.hudHidden = false;
         light.enabled.set(false);
         borders.enabled.set(false);
-        t.check(!railsOverlay.object && !floorMarks.object, "both overlays released");
+        t.check(!drawnBy(t, "light") && !drawnBy(t, "borders"), "both overlays released");
     } finally {
-        if (mark.code !== code) mark.rebind(code);
+        mark.binding = code;
+        t.game.renderer.overlay.hudHidden = false;
         for (const f of features) f.enabled.reset();
     }
 });

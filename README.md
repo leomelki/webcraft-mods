@@ -30,7 +30,7 @@ python3 -B tools/catalog.py
 
 Open `dist/` for the individual packages, generated catalog and SHA-256 checksums. On Linux run `(cd dist && sha256sum --check SHA256SUMS)` to check the files. Use a fresh output directory with `--output` if an old build contains packages you removed.
 
-Every merge to main builds the complete collection. CI publishes the verified packages, checksums and [Discover index](https://raw.githubusercontent.com/leomelki/webcraft-mods/discover/26.4.1/index.json). The index is identical to the release catalog. Reopen Mods to pick up changes after the browser and GitHub caches refresh.
+Every merge to main builds the complete collection. CI publishes the verified packages, checksums and [Discover index](https://raw.githubusercontent.com/leomelki/webcraft-mods/discover/26.4.1-api2/index.json). The index is identical to the release catalog. Reopen Mods to pick up changes after the browser and GitHub caches refresh.
 
 ## Contribute
 

@@ -1,4 +1,5 @@
-import { rgba, type HudDrawing } from "webcraft";
+import { type HudDrawing, type KeyBind, keyName, rgba } from "webcraft";
+import type { GameSession } from "webcraft/game";
 import { feature } from "../core/feature";
 import { HUD_BACKGROUND, HUD_TEXT, type Color } from "../core/theme";
 import { Widget } from "../core/widget";
@@ -29,17 +30,22 @@ const pressed = keys.setting("pressed", { label: "Background Pressed Color", def
 const label = keys.setting("color", { label: "Text Color", default: "#ffffff", color: true });
 const active = keys.setting("active", { label: "Text Pressed Color", default: "#000000", color: true });
 const names = ["W", "S", "A", "D", "Space", "Shift", "LMB", "RMB"];
-const codes = new Int32Array(6);
+const bindings = ["", "", "", "", "", ""];
 export const lights = new Float32Array(8);
 let previous = 0, dirty = true, leftRate = -1, rightRate = -1, lmb = "", rmb = "";
 let fill: Color, glow: Color, ink: Color, lit: Color;
 for (const setting of keys.settings) setting.onChange(() => { dirty = true; });
-function key(i: number, code: number) {
-    if (codes[i] === code) return;
-    codes[i] = code;
-    names[i] = (code >= 65 && code <= 90) || (code >= 48 && code <= 57) ? String.fromCharCode(code)
-        : code >= 37 && code <= 40 ? ["←", "↑", "→", "↓"][code - 37]
-        : code === 32 ? "Space" : code === 17 ? "Ctrl" : code === 16 ? "Shift" : String(code);
+/** Words that fit on a tile. Letters come from the player's keyboard. */
+const SHORT: Readonly<Record<string, string>> = {
+    Space: "Space", ShiftLeft: "Shift", ShiftRight: "Shift", ControlLeft: "Ctrl", ControlRight: "Ctrl",
+    ArrowLeft: "←", ArrowUp: "↑", ArrowRight: "→", ArrowDown: "↓"
+};
+function name(i: number, game: GameSession, control: KeyBind, look: boolean) {
+    if (!look && bindings[i] === control.binding) return;
+    bindings[i] = control.binding;
+    const next = SHORT[control.binding] ?? keyName(game, control).slice(0, 5);
+    if (names[i] === next) return;
+    names[i] = next;
     dirty = true;
 }
 
@@ -54,7 +60,7 @@ new Widget(keys, { ax: 0, ay: 0, x: 0, y: 7, scale: 1 }, ui => {
             draw.rect(x, y, width, height, fill);
             if (amount > 0) draw.rect(x, y, width, height, [glow[0], glow[1], glow[2], glow[3] * amount]);
             const color = amount > .5 ? lit : ink, mid = x + width / 2;
-            if (i === 4 && codes[i] === 32) {
+            if (i === 4 && bindings[i] === "Space") {
                 draw.rect(mid - 8, y + Math.floor((height - thickness.value) / 2), 16, thickness.value, color);
                 return;
             }
@@ -88,13 +94,15 @@ new Widget(keys, { ax: 0, ay: 0, x: 0, y: 7, scale: 1 }, ui => {
     });
 }, {
     tick(node, game) {
-        const now = performance.now(), k = game.configuration.keysManager;
-        key(0, k.forward.id);
-        key(1, k.backward.id);
-        key(2, k.left.id);
-        key(3, k.right.id);
-        key(4, k.jump.id);
-        key(5, k.sneak.id);
+        const now = performance.now(), k = game.configuration.controls;
+        // The game learns what is printed on the keys while the player types.
+        const look = game.ticks % 20 === 0;
+        name(0, game, k.forward, look);
+        name(1, game, k.backward, look);
+        name(2, game, k.left, look);
+        name(3, game, k.right, look);
+        name(4, game, k.jump, look);
+        name(5, game, k.sneak, look);
         const a = left.rate(now), b = right.rate(now);
         if (dirty) {
             fill = idle.changed ? rgba(idle.value, .4) : HUD_BACKGROUND;
@@ -110,8 +118,8 @@ new Widget(keys, { ax: 0, ay: 0, x: 0, y: 7, scale: 1 }, ui => {
         (node as HudDrawing).redraw();
     },
     frame(node, game, now) {
-        const k = game.configuration.keysManager;
-        const mask = game.currentMenu ? 0 :
+        const k = game.configuration.controls;
+        const mask = game.menus.current ? 0 :
             +k.forward.pressed | +k.backward.pressed << 1 | +k.left.pressed << 2 | +k.right.pressed << 3 |
             +k.jump.pressed << 4 | +k.sneak.pressed << 5 | +game.interaction.attackHeld << 6 | +game.interaction.useHeld << 7;
         const delta = Math.min(60, Math.max(0, now - previous));

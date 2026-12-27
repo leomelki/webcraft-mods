@@ -1,9 +1,7 @@
-import Slot from "/js/mc/client/inventories/PlayerInventorySlot";
-import type ComponentItemStack from "/js/mc/client/items/modern/ComponentItemStack";
 import { whileOn } from "../core/moments";
 import { playing } from "../visuals/playing";
-import HudDebugInfo from "/js/mc/renderer/overlay/HudDebugInfo";
 import { Mixin, mod, rgba, type HudDrawing } from "webcraft";
+import { HudDebugInfo, PlayerInventorySlot as Slot, type ModernItemStack } from "webcraft/game";
 import { feature } from "../core/feature";
 import { readout } from "../core/readout";
 import { Widget } from "../core/widget";
@@ -51,7 +49,7 @@ const feed = new Widget(tracker, { ax: 0, ay: 0, x: 0, y: 13, scale: 1 }, ui => 
     inventory = inv;
     after.clear();
     for (let slot = Slot.HEAD; slot <= Slot.OFF_HAND; slot++) {
-        const stack = inv.getItem(slot) as ComponentItemStack;
+        const stack = inv.getItem(slot) as ModernItemStack;
         if (stack) after.set(stack.itemName, (after.get(stack.itemName) ?? 0) + stack.amount);
     }
     let dirty = first;
