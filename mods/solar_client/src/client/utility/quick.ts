@@ -1,4 +1,4 @@
-import { ChatHistory, Diagnostics, ErrorType } from "webcraft/game";
+import { ChatHistory } from "webcraft/game";
 import { DEEP_ACCENT } from "../core/theme";
 import { feature } from "../core/feature";
 
@@ -10,13 +10,9 @@ export const messages = ["Comma", "Period"].map((code, index) => {
         if (!game.server.connected) return;
         const text = ChatHistory.outgoing(message.value, 256);
         if (!text || text.startsWith("/")) return;
-        try {
-            game.server.sendChatMessage(text);
-            game.chat.history.rememberSent(text);
-        } catch (error) {
-            if (!Diagnostics.is(error, ErrorType.ThisConnectionRequiresASignedChatSession)) throw error;
-            game.chat.history.add([{ text: "Quick chat not sent. Signed chat required.", color: DEEP_ACCENT }], game.ticks);
-        }
+        // The server may want signed messages while the key for that is not there yet.
+        if (game.server.sendChatMessage(text)) game.chat.history.rememberSent(text);
+        else game.chat.history.add([{ text: "Quick chat not sent. Signed chat required.", color: DEEP_ACCENT }], game.ticks);
     } });
     return message;
 });
