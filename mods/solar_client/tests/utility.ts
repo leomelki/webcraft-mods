@@ -35,25 +35,29 @@ test("sneak latches until released", async t => {
 });
 
 test("quick chat attempts once per press and rejects commands", async t => {
-    const features = [quick, chat, mask, notes];
+    const features = [quick, chat, mask, notes], { server } = t.game;
     try {
         for (const f of features) f.enabled.set(true);
         notes.settings[0].set("Take the south trail");
         messages[0].set("Trailhead");
         messages[1].set("/say NotSent");
+        const count = (text: string) => t.chat().split(text).length - 1;
         await t.press("Comma", 4);
-        const responses = () => t.chat().match(/Quick chat not sent. Signed chat required./g)?.length ?? 0;
-        await t.until(() => responses() === 1, "local world refuses unsigned chat");
+        await t.until(() => count("Trailhead") === 1, "the message is in the chat");
         await t.press("Period");
         await t.ticks(3);
         t.check(!t.chat().includes("NotSent"), "a command is not sent");
-        t.equal(responses(), 1, "one message per press");
+        t.equal(count("Trailhead"), 1, "one message per press");
+        // A server can want a signature that is not ready yet.
+        server.sendChatMessage = () => false;
         await t.press("Comma");
-        await t.until(() => responses() === 2, "new press tries again");
+        await t.until(() => count("Quick chat not sent. Signed chat required.") === 1, "the player hears that it was not sent");
+        t.equal(count("Trailhead"), 1, "and it is not in the chat");
         await t.command("tellraw @s " + JSON.stringify({ text: "Hello " + t.game.player.name }));
         t.equal(t.game.scoreboard.formatName(t.game.player.name), "Sunbeam", "standard label uses alias");
         await t.screenshot("quick");
     } finally {
+        delete (server as Partial<typeof server>).sendChatMessage;
         for (const f of features) f.enabled.reset();
         notes.settings[0].reset();
         for (const m of messages) m.reset();
