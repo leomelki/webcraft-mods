@@ -1,8 +1,5 @@
-import InGameHud from "/js/mc/renderer/overlay/InGameHud";
-import type { HudRegion } from "/js/mc/renderer/hud/HudTexture";
-import EquipmentTextures from "/js/mc/renderer/world/EquipmentTextures";
-import ImageDecoder from "/js/mc/textures/image/ImageDecoder";
-import { Mixin, rgba, WrapCall } from "webcraft";
+import { Mixin, rgba } from "webcraft";
+import { EquipmentTextures, ImageDecoder, InGameHud } from "webcraft/game";
 import { feature } from "../core/feature";
 import { playing } from "./playing";
 
@@ -36,13 +33,12 @@ async function dyed(picture: Blob): Promise<Blob> {
 
 @Mixin
 class GlintOnIcons extends InGameHud {
-    // The first picture that the HUD loads for itself is the glint.
-    @WrapCall(InGameHud, "init", "this._loadTexture", { nth: 1, of: 2 })
-    async solar_glint(original: (picture: Blob, repeat?: boolean) => Promise<HudRegion>, picture: Blob, repeat?: boolean) {
-        return original(await dyed(picture), repeat);
+    // The glint is the one picture of the HUD that repeats.
+    override async _loadTexture(picture: Blob | undefined, repeat = false) {
+        return super._loadTexture(repeat && picture ? await dyed(picture) : picture, repeat);
     }
     async solar_dye() {
-        const picture = await dyed(this._instance.globalPack.neededFilesManager.getCachedFile(PICTURE));
+        const picture = await dyed(this._instance.globalPack.packFiles.getCachedFile(PICTURE));
         const image = await ImageDecoder.bitmap(picture, this._factory.sourceImageCoordinates ? ImageDecoder.SOURCE_PIXELS : undefined);
         if (!this._disposed && this._glint) this._factory.uploadTexture(this._glint.texture, image, 0, 0);
         image.close();

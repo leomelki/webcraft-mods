@@ -1,6 +1,5 @@
-import CameraState from "/js/mc/renderer/engine/modern/CameraState";
-import type { CameraActor } from "/js/mc/entities/modern/EntityView";
 import { Mixin, WrapCall } from "webcraft";
+import { CameraState, type CameraActor } from "webcraft/game";
 
 /** How far the camera is turned away from where the player looks, in degrees. Only the picture uses it. */
 export const turn = { yaw: 0, pitch: 0, back: 0 };

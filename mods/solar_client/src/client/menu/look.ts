@@ -1,8 +1,6 @@
-import HudMenuButton from "/js/mc/renderer/overlay/containers/modern/HudMenuButton";
-import type HudDrawList from "/js/mc/renderer/hud/HudDrawList";
-import type { HudPointerEvent } from "/js/mc/renderer/hud/HudNode";
 import { playClick } from "/js/mc/guis/ui/MenuFeedback";
 import type { HudNode, HudTools } from "webcraft";
+import { HudMenuButton, type HudDrawList, type HudPointerEvent } from "webcraft/game";
 import { type Color, theme } from "../core/theme";
 import { Brush } from "./Brush";
 import { Glide } from "./motion";

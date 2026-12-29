@@ -1,20 +1,36 @@
-import type WebMC from "/js/mc/WebMC";
+import { Mixin } from "webcraft";
+import { AudioEngine, type GameSession, SoundCategory } from "webcraft/game";
 import { on } from "../core/moments";
 import { feature } from "../core/feature";
 
 const mixer = feature("mixer");
-let game: WebMC | undefined;
-const gains = ["Music", "Records", "Weather", "Blocks", "Hostile mobs", "Friendly mobs", "Players", "Ambient", "Voice"]
-    .map((label, index) => mixer.setting("source" + index, { label, default: 100, min: 0, max: 100, format: value => value + "%" }));
-function applyVolumes() {
-    const sounds = game?.server.presentation?.sounds;
-    if (sounds) gains.forEach((value, i) => sounds.setVolume(i + 1, mixer.on ? value.value / 100 : 1));
-}
-mixer.enabled.onChange(applyVolumes);
-for (const gain of gains) gain.onChange(() => { if (mixer.on) applyVolumes(); });
+/** The groups of the game, and the option that holds the volume of each. */
+const groups = [
+    ["Music", SoundCategory.MUSIC, "musicVolume"], ["Records", SoundCategory.RECORDS, "recordVolume"],
+    ["Weather", SoundCategory.WEATHER, "weatherVolume"], ["Blocks", SoundCategory.BLOCKS, "blockVolume"],
+    ["Hostile mobs", SoundCategory.HOSTILE, "hostileVolume"], ["Friendly mobs", SoundCategory.NEUTRAL, "neutralVolume"],
+    ["Players", SoundCategory.PLAYERS, "playerVolume"], ["Ambient", SoundCategory.AMBIENT, "ambientVolume"],
+    ["Voice", SoundCategory.VOICE, "voiceVolume"]
+] as const;
+const shares = new Map(groups.map(([label, category], index) => [category, mixer.setting("source" + index, {
+    label, default: 100, min: 0, max: 100, format: value => value + "%"
+})]));
 
-on("joined", instance => {
-    game = instance;
-    if (mixer.on) applyVolumes();
+@Mixin
+class Mixed extends AudioEngine {
+    /** A share of what the player chose in the options of the game. */
+    override setVolume(category: SoundCategory, volume: number) {
+        super.setVolume(category, mixer.on ? volume * (shares.get(category as typeof groups[number][1])?.value ?? 100) / 100 : volume);
+    }
+}
+
+let playing: GameSession | undefined;
+function applyVolumes() {
+    if (playing) for (const [, category, option] of groups) playing.audio.setVolume(category, playing.configuration.options[option]);
+}
+on("joined", game => {
+    playing = game;
+    applyVolumes();
 });
-on("left", () => { game = undefined; });
+on("left", () => { playing = undefined; });
+for (const setting of [mixer.enabled, ...shares.values()]) setting.onChange(applyVolumes);

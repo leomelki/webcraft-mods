@@ -114,7 +114,7 @@ export class CrosshairEditor extends SolarScreen {
 }
 
 export function openEditor() {
-    if (playing) playing.currentMenu = new CrosshairEditor(playing, playing.currentMenu);
+    if (playing) playing.menus.open(new CrosshairEditor(playing, playing.menus.current));
 }
 cross.crosshair.action("Open the editor", openEditor);
 mod.command("crosshair", { description: "Draw your own crosshair", run: openEditor });

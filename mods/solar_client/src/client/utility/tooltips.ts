@@ -1,7 +1,5 @@
-import HudItemTooltip from "/js/mc/renderer/overlay/containers/HudItemTooltip";
-import type { HudLayout } from "/js/mc/renderer/hud/HudNode";
-import type ItemStack from "/js/mc/client/items/ItemStack";
 import { Mixin, WrapCall } from "webcraft";
+import { HudItemTooltip, type HudLayout, type ItemStack } from "webcraft/game";
 import { feature } from "../core/feature";
 
 export const scroll = feature("scroll");

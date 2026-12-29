@@ -1,5 +1,5 @@
-import CameraDamageEffects, { type CameraDamageScalars } from "/js/mc/entities/modern/CameraDamageEffects";
 import { Mixin } from "webcraft";
+import { CameraDamageEffects, type CameraDamageScalars } from "webcraft/game";
 import { feature } from "../core/feature";
 
 const shake = feature("shake");

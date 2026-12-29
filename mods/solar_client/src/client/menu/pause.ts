@@ -1,5 +1,5 @@
-import SessionPauseMenu from "/js/mc/guis/modern/PauseMenu";
 import { button, element, Mixin } from "webcraft";
+import { PauseMenu } from "webcraft/game";
 import markUrl from "./assets/mark.png";
 import { SolarMenu } from "./SolarMenu";
 
@@ -7,10 +7,10 @@ import { SolarMenu } from "./SolarMenu";
 const SIZE = 24;
 /** The way to the Solar menu for everybody who does not know the key, or has no keyboard. */
 @Mixin
-class SolarPauseButton extends SessionPauseMenu {
+class SolarPauseButton extends PauseMenu {
     override initGui() {
         super.initGui();
-        const open = button("Solar Client", () => { this._instance.currentMenu = new SolarMenu(this._instance, this); }, "Readouts, camera tools and visual options.");
+        const open = button("Solar Client", () => { this._instance.menus.open(new SolarMenu(this._instance, this)); }, "Readouts, camera tools and visual options.");
         const mark = element("img");
         mark.alt = "";
         mark.width = mark.height = SIZE;

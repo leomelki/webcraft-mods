@@ -1,5 +1,3 @@
-﻿import type SessionLocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
-import type NativeWorldEnvironment from "/js/mc/world/modern/WorldEnvironment";
 import { feature } from "../core/feature";
 import { appearance, readout } from "../core/readout";
 import { Widget } from "../core/widget";
@@ -7,6 +5,7 @@ import { HUD_BACKGROUND, ACCENT, DEEP_ACCENT, HUD_TEXT } from "../core/theme";
 import { cached, elapsed, title, two } from "./format";
 import * as counters from "./counters";
 import { rgba, type HudDrawing } from "webcraft";
+import type { LocalPlayer, WorldEnvironment } from "webcraft/game";
 
 const left = (y: number) => ({ ax: 0, ay: 0, x: 0, y });
 const right = (y: number) => ({ ax: 1, ay: 0, x: 0, y });
@@ -73,9 +72,9 @@ new Widget(position, { ...left(2), scale: 1 }, ui => {
     const x = decimals.value ? Math.round(player.x * 100) / 100 : Math.floor(player.x);
     const y = decimals.value ? Math.round(player.y * 100) / 100 : Math.floor(player.y);
     const z = decimals.value ? Math.round(player.z * 100) / 100 : Math.floor(player.z);
-    const direction = showDirection.value ? Math.round((player as SessionLocalPlayer).networkYaw / 45) & 7 : 0;
+    const direction = showDirection.value ? Math.round((player as LocalPlayer).networkYaw / 45) & 7 : 0;
     if (showChunks.value && (dirty || sampled < 0 || ticks - sampled >= 10)) {
-        const columns = world.worldRenderer._chunkBulkColumns;
+        const columns = world.worldRenderer.bulkColumns;
         let seen = 0, total = 0;
         for (const column in columns) for (const section of columns[column].chunks) {
             if (!section || section.empty) continue;
@@ -147,14 +146,14 @@ new Widget(compass, { ax: .5, ay: 0, x: 0, y: 0, scale: 1 }, ui => ui.draw(145, 
     draw.rect(70, 17, 5, 2, DEEP_ACCENT);
     draw.rect(72, 15, 1, 2, DEEP_ACCENT);
 }), { frame(node, game) {
-    const next = Math.round((game.player as SessionLocalPlayer).networkYaw % 360);
+    const next = Math.round((game.player as LocalPlayer).networkYaw % 360);
     if (next !== yaw) { yaw = next; (node as HudDrawing).redraw(); }
 } });
 
 const angles = feature("angles");
 let lastYaw: number, lastPitch: number, angleText = "";
 readout(angles, left(3), ({ player }) => {
-    const view = player as SessionLocalPlayer;
+    const view = player as LocalPlayer;
     const y = Math.round(((view.networkYaw % 360 + 540) % 360 - 180) * 10), p = Math.round(view.networkPitch * 10);
     if (lastYaw !== y || lastPitch !== p) {
         lastYaw = y; lastPitch = p;
@@ -180,9 +179,8 @@ if (Number.isFinite((performance as Heap).memory?.usedJSHeapSize)) {
 const day = feature("day");
 const days = cached(n => n + (n === 1 ? " Day" : " Days"));
 readout(day, right(1), game => {
-    const sky = game.world.environment as NativeWorldEnvironment;
-    const time = sky._clocks._states.get(sky._defaultClock);
-    return time ? days(Math.floor(Number(time.ticks) / 24000)) : "";
+    const sky = game.world.environment as WorldEnvironment;
+    return sky._defaultClock ? days(Math.floor(Number(sky._clocks.totalTicks(sky._defaultClock)) / 24000)) : "";
 });
 
 const play = feature("play_time");
@@ -194,8 +192,9 @@ let saveId: string, name = "";
 world.enabled.onChange(() => { saveId = undefined; });
 readout(world, right(3), game => {
     const save = game.localWorld;
-    if (!save) return game.connectionOptions?.handshakeHost ?? "";
-    if (save.isTrial) return "Trial world";
+    if (!save) return "";
+    // A temporary world has no name and no place in the list.
+    if (!save.id) return "Trial world";
     if (save.id !== saveId) {
         saveId = save.id;
         name = "";

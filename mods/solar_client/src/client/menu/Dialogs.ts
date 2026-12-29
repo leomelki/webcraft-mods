@@ -1,5 +1,5 @@
-import { keys } from "/js/mc/mods/Registry";
-import type { HudNode, HudTools } from "webcraft";
+import { type HudNode, type HudTools, keyName } from "webcraft";
+import { bound } from "../core/keys";
 import { theme } from "../core/theme";
 import { widgetFor } from "../core/widget";
 import { Brush } from "./Brush";
@@ -141,8 +141,8 @@ export class Dialogs {
         const key = box.add(brush.draw(width - 20, 21, () => {
             brush.round(0, 0, width - 20, 21, 3, colors.field);
             brush.text("Toggle Keybind", 6, 6);
-            const conflict = binding && binding.code !== binding.options.default && keys.some(k => k !== binding && k.code === binding.code);
-            const value = waiting ? "Press a key" : binding?.label || "Unbound";
+            const conflict = binding && bound(binding) && ui.game.input.conflicts(binding).length > 0;
+            const value = waiting ? "Press a key" : binding && bound(binding) ? keyName(ui.game, binding) : "Unbound";
             const warning = conflict && !waiting;
             brush.text(brush.fit(value, width - 40 - brush.measure("Toggle Keybind")), width - 26, 6,
                 { align: "right", color: warning ? [1,.58,.58,1] : colors.accent });
@@ -153,9 +153,10 @@ export class Dialogs {
         key.onPointer = event => {
             if (!binding || event.type !== "down") return;
             waiting = event.button !== 2;
-            if (!waiting) binding.rebind(binding.options.default);
+            if (!waiting) binding.reset();
             this._take = waiting ? code => {
-                if (code) binding.rebind(code === "Delete" || code === "Backspace" ? binding.options.default : code);
+                if (code === "Delete" || code === "Backspace") binding.reset();
+                else if (code) binding.binding = code;
                 waiting = false;
                 key.redraw();
             } : undefined;
@@ -168,7 +169,7 @@ export class Dialogs {
         box.add(action(ui, "Reset to Defaults", 10, 84, width - 20, () => {
             for (const entry of topic.settings) entry.reset();
             topic.enabled?.reset();
-            if (binding) binding.rebind(binding.options.default);
+            binding?.reset();
             this._dismiss();
         }));
         if (widget) box.add(action(ui, "Reset Position", 10, 106, width - 20, () => { widget.reset(); this._dismiss(); }));

@@ -1,5 +1,5 @@
-import HudViewport from "/js/mc/renderer/hud/HudViewport";
 import { test, type TestContext } from "webcraft/test";
+import { HudViewport } from "webcraft/game";
 import type { HudNode } from "webcraft";
 import { Feature, features } from "../src/client/core/feature";
 import { widgets } from "../src/client/core/widget";
@@ -42,7 +42,7 @@ async function tidy(run: () => Promise<void>) {
         gameFont.reset();
         features.splice(features.indexOf(sample), 1);
         for (const setting of [sample.enabled, ...Object.values(kinds)]) setting.reset();
-        sampleKey.rebind(sampleKey.options.default);
+        sampleKey.reset();
         for (const [enabled, was] of switches) enabled.set(was);
         for (const [widget, place] of places) if (place) widget.move(place); else widget.reset();
     }
@@ -53,8 +53,8 @@ type Test = TestContext;
 /** Use the pointer and the keyboard along the way that real ones take. */
 function hands(t: Test) {
     const { scene } = t.game.renderer.overlay.hud;
-    const menu = () => t.game.currentMenu as SolarMenu;
-    const editor = () => t.game.currentMenu as LayoutEditor;
+    const menu = () => t.game.menus.current as SolarMenu;
+    const editor = () => t.game.menus.current as LayoutEditor;
     /** From GUI pixels to pixels of the window. */
     const zoom = () => scene.bounds(scene.root).width / scene.width;
     const send = (type: "down" | "move" | "up", x: number, y: number, details = {}) => scene.pointer(type, 77, x * zoom(), y * zoom(), "mouse", { button: 0, buttons: type === "up" ? 0 : 1, ...details });
@@ -78,11 +78,16 @@ function hands(t: Test) {
         for (let i = 1; i <= 8; i++) send("move", fromX + (toX - fromX) * i / 8, fromY + (toY - fromY) * i / 8, details);
     };
     const { host } = t.game;
-    /** The test's window never has the keyboard. Lend it for one event. */
+    /** The test's window never has the keyboard or the mouse. Lend both for one event. */
     const lend = (run: () => void) => {
-        const before = host?.ownsKeyboard;
-        if (host) host.ownsKeyboard = () => true;
-        try { run(); } finally { if (host) host.ownsKeyboard = before; }
+        const before = host.ownsKeyboard;
+        host.ownsKeyboard = () => true;
+        // Without the mouse a menu stays open until the browser has given it.
+        Object.defineProperty(t.game, "awaitsMouse", { value: false, configurable: true });
+        try { run(); } finally {
+            host.ownsKeyboard = before;
+            Reflect.deleteProperty(t.game, "awaitsMouse");
+        }
     };
     const scrollAt = (x: number, y: number, deltaY: number, deltaMode = 0, ctrlKey = false) => {
         const canvas = t.game.renderer.canvasElement, view = HudViewport.bounds(scene, canvas);
@@ -104,10 +109,10 @@ function hands(t: Test) {
         }
     };
     const inField = ({ input: { element } }: Field, name: string, type = "keydown") =>
-        element.dispatchEvent(new KeyboardEvent(type, { key: name, code: name, bubbles: true, cancelable: true }));
+        lend(() => element.dispatchEvent(new KeyboardEvent(type, { key: name, code: name, bubbles: true, cancelable: true })));
     /** A key, sent to the page like that of a real keyboard. t.press sends it to the window itself, where the game's own Escape comes before that of the open screen. */
     const key = (code: string) => {
-        for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
+        for (const type of ["keydown", "keyup"]) lend(() => document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true })));
     };
     const choose = async (id: string) => {
         const wanted = features.find(one => one.id === id);
@@ -130,15 +135,15 @@ function hands(t: Test) {
 }
 async function openMenu(t: Test) {
     await t.press("ShiftRight");
-    if (t.game.currentMenu instanceof LayoutEditor) await t.tap("MODS");
-    t.check(t.game.currentMenu instanceof SolarMenu, "the key opens the menu");
-    await t.until(() => (t.game.currentMenu as SolarMenu).panel.opacity === 1, "it has faded in");
+    if (t.game.menus.current instanceof LayoutEditor) await t.tap("MODS");
+    t.check(t.game.menus.current instanceof SolarMenu, "the key opens the menu");
+    await t.until(() => (t.game.menus.current as SolarMenu).panel.opacity === 1, "it has faded in");
 }
 
 test("the menu opens with its key, lists features and switches them", t => tidy(async () => {
     const { menu, clickOn, choose, key } = hands(t);
     await t.press("ShiftRight");
-    t.check(t.game.currentMenu instanceof LayoutEditor, "Right Shift opens the HUD editor");
+    t.check(t.game.menus.current instanceof LayoutEditor, "Right Shift opens the HUD editor");
     t.check(hands(t).editor()["_brandHeight"] > 0, "the logo fits above the default shortcuts");
     await t.screenshot("editor");
     await t.tap("MODS");
@@ -171,7 +176,7 @@ test("the menu opens with its key, lists features and switches them", t => tidy(
         t.check(menu().shown.every(one => groupOf(one) === group), "the list shows the features of " + group);
     }
     key("ShiftRight");
-    t.check(!t.game.currentMenu, "the same key closes the menu");
+    t.check(!t.game.menus.current, "the same key closes the menu");
 }));
 
 test("filter buttons, view toggle and sorting operate on the live registry", t => tidy(async () => {
@@ -346,11 +351,11 @@ test("every kind of setting has a control that works", t => tidy(async () => {
     clickOn(block(8).children[1]);
     t.check(!!menu()["_take"], "a click on the key waits for another");
     key("Escape");
-    t.equal(sampleKey.code, "F18", "Escape keeps the old key");
+    t.equal(sampleKey.binding, "F18", "Escape keeps the old key");
     t.check(menu() instanceof SolarMenu, "and the menu");
     clickOn(block(8).children[1]);
     key("F19");
-    t.equal(sampleKey.code, "F19", "the next key is taken");
+    t.equal(sampleKey.binding, "F19", "the next key is taken");
 
     const inside = place(menu().page.node);
     menu().page.to(0);
@@ -386,7 +391,7 @@ test("the search finds features", t => tidy(async () => {
     inField(menu().search, "Escape", "keyup");
     t.check(menu() instanceof SolarMenu, "the first Escape only leaves the field");
     key("Escape");
-    t.check(!t.game.currentMenu, "the second one closes the menu");
+    t.check(!t.game.menus.current, "the second one closes the menu");
 }));
 
 test("widgets are moved, scaled, aligned and reset", t => tidy(async () => {
@@ -454,7 +459,7 @@ test("widgets are moved, scaled, aligned and reset", t => tidy(async () => {
     key("Escape");
     t.check(menu() instanceof SolarMenu, "Escape goes back to the menu");
     key("Escape");
-    t.check(!t.game.currentMenu, "and then to the game");
+    t.check(!t.game.menus.current, "and then to the game");
 }));
 
 test("a lane closes up when the player lets go, and names of empty widgets cover nothing", t => tidy(async () => {
@@ -556,18 +561,18 @@ test("a widget keeps its corner when the window changes, and the menu fits any s
 }));
 
 test("the pause menu has a button for the Solar menu", t => tidy(async () => {
-    t.game.showMainMenu();
-    const { key } = hands(t), pause = t.game.currentMenu, buttons = [...pause.htmlElement.querySelectorAll("button")];
+    t.game.menus.openPause();
+    const { key } = hands(t), pause = t.game.menus.current, buttons = [...pause.htmlElement.querySelectorAll("button")];
     t.check(buttons.length > 3, "the other buttons are still there");
     const button = buttons.find(item => item.textContent.includes("Solar Client"));
     const mark = button?.querySelector("img");
     await t.until(() => !!mark?.naturalWidth, "the bundled sun loads on the Solar button");
     await t.screenshot("pause");
     await t.tap("Solar Client");
-    t.check(t.game.currentMenu instanceof SolarMenu, "it opens the menu");
+    t.check(t.game.menus.current instanceof SolarMenu, "it opens the menu");
     key("Escape");
-    t.check(t.game.currentMenu === pause, "Escape goes back to the pause menu");
-    t.equal(menuKey.options.default, "ShiftRight", "the key can be changed, and starts as the right Shift");
+    t.check(t.game.menus.current === pause, "Escape goes back to the pause menu");
+    t.equal(menuKey.definition.binding, "ShiftRight", "the key can be changed, and starts as the right Shift");
 }));
 
 const frames = async (count: number) => { while (count--) await new Promise(resolve => requestAnimationFrame(resolve)); };
@@ -631,8 +636,8 @@ test("the menu supports the pointer, keyboard and search across GUI scales", t =
             t.check(menu().list.node.visible && menu().shown[0].id === "fps", "the search shows its results, " + where);
             key("Escape");
             await t.close();
-            if (t.game.currentMenu) await t.close();
-            t.check(!t.game.currentMenu, "Escape leads out, " + where);
+            if (t.game.menus.current) await t.close();
+            t.check(!t.game.menus.current, "Escape leads out, " + where);
         }
     } finally {
         hud.setScale(0);
@@ -687,7 +692,7 @@ test("movement never makes the player wait, and stops when nothing moves", t => 
     // The text fields follow their widgets with an animation of the runtime's own. Ours are the rest.
     motion.set(true);
     await t.press("ShiftRight");
-    if (t.game.currentMenu instanceof LayoutEditor) await t.tap("MODS");
+    if (t.game.menus.current instanceof LayoutEditor) await t.tap("MODS");
     const stage = menu().panel.parent;
     t.check(stage.opacity < 1, "the menu fades in");
     menu().open("hud");
@@ -713,12 +718,12 @@ test("movement never makes the player wait, and stops when nothing moves", t => 
     key("Escape");
     t.check(menu().list.node.visible, "Escape returns to the grid");
     key("Escape");
-    t.check(!t.game.currentMenu, "the game goes on at once");
+    t.check(!t.game.menus.current, "the game goes on at once");
     t.check(!stage.disposed && !stage.onPointer, "while the menu fades away, deaf to clicks");
     await t.until(() => stage.disposed && moving() === 0, "and then it is gone, and costs nothing");
 
     motion.set(false);
     await t.press("ShiftRight");
-    if (t.game.currentMenu instanceof LayoutEditor) await t.tap("MODS");
+    if (t.game.menus.current instanceof LayoutEditor) await t.tap("MODS");
     t.check(menu().panel.parent.opacity === 1 && moving() === 0, "without movement everything is there at once");
 }));

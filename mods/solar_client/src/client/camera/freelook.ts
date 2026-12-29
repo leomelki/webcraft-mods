@@ -1,6 +1,4 @@
-import { CameraView } from "/js/mc/client/GameSettings";
-import type LocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
-import MovementMath from "/js/mc/entities/player/modern/MovementMath";
+import { CameraView, MovementMath, type LocalPlayer } from "webcraft/game";
 import { feature } from "../core/feature";
 import { whileOn } from "../core/moments";
 import { Hold, sticky } from "./hold";

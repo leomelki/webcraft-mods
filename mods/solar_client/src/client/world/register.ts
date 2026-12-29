@@ -1,7 +1,5 @@
 import { rgba, type HudDrawing, itemStack, type HudItem, type HudText } from "webcraft";
-import NativeLivingEntity from "/js/mc/entities/modern/NativeLivingEntity";
-import NativeWorldObjectEntity from "/js/mc/entities/modern/NativeWorldObjectEntity";
-import NativeVehicleMotion from "/js/mc/entities/riding/modern/VehicleMotion";
+import { ModernLivingEntity, ModernWorldObjectEntity, VehicleMotion } from "webcraft/game";
 import { feature } from "../core/feature";
 import { readout } from "../core/readout";
 import { Widget } from "../core/widget";
@@ -42,8 +40,7 @@ new Widget(inspect, { ax: .5, ay: 0, x: 0, y: 0, scale: 1 }, ui => {
     tick(node, game) {
         const { target, entityTarget } = game.interaction;
         const entity = entityTarget?.entity;
-        const id = entity ? !entities.value ? "" : entity.isPlayer ? "player" :
-            entity instanceof NativeLivingEntity || entity instanceof NativeWorldObjectEntity ? entity.nativeTypeName : ""
+        const id = entity ? !entities.value ? "" : entity.isPlayer ? "player" : entity.type.key
             : target && blocks.value ? game.world.blockStates.name(game.world.getBlockCompleteId(target.x, target.y, target.z)) : "";
         const key = (entity ? "entity:" : "") + id;
         if (last === key) return;
@@ -67,8 +64,8 @@ new Widget(inspect, { ax: .5, ay: 0, x: 0, y: 0, scale: 1 }, ui => {
 export const fuse = feature("fuse");
 readout(fuse, { ax: .5, ay: 0, x: 0, y: 46 }, ({ world, player }) => {
     let ticks = Infinity;
-    for (const e of world.entitiesList) {
-        if (e instanceof NativeWorldObjectEntity && e.nativeTypeName === "minecraft:tnt" && e.fuse > 0 &&
+    for (const e of world.entities.list) {
+        if (e instanceof ModernWorldObjectEntity && e.type.key === "minecraft:tnt" && e.fuse > 0 &&
             Math.hypot(e.x - player.x, e.y - player.y, e.z - player.z) <= 16) ticks = Math.min(ticks, e.fuse);
     }
     return ticks < Infinity ? "TNT  " + (ticks / 20).toFixed(2) + " s" : "";
@@ -77,7 +74,7 @@ readout(fuse, { ax: .5, ay: 0, x: 0, y: 46 }, ({ world, player }) => {
 export const horse = feature("horse");
 readout(horse, { ax: .5, ay: 0, x: 0, y: 63 }, ({ player }) => {
     const ride = player.getRidingVehicle(), motion = ride?.vehicleMotion;
-    if (!(ride instanceof NativeLivingEntity) || !ride.nativeTypeName.endsWith("horse") || !(motion instanceof NativeVehicleMotion)) return "";
+    if (!(ride instanceof ModernLivingEntity) || !ride.type.key.endsWith("horse") || !(motion instanceof VehicleMotion)) return "";
     const stats = motion.mount?.attributes;
     return "HP " + Math.ceil(motion.health) + "/" + motion.maxHealth +
         (stats ? "   Speed " + stats.attributeSpeed.toFixed(3) + "   Jump " + stats.jumpStrength.toFixed(2) : "");

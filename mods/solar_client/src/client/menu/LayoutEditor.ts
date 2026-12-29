@@ -1,8 +1,5 @@
-import HotbarScroll from "/js/mc/client/HotbarScroll";
-import type GUI from "/js/mc/guis/GUI";
-import type { HudPointerEvent } from "/js/mc/renderer/hud/HudNode";
-import type WebMC from "/js/mc/WebMC";
 import type { HudDrawing, HudNode, HudTools } from "webcraft";
+import { HotbarScroll, type GUI, type GameSession, type HudPointerEvent } from "webcraft/game";
 import { theme } from "../core/theme";
 import { type Place } from "../core/layout";
 import { type Widget, widgets } from "../core/widget";
@@ -54,7 +51,7 @@ export class LayoutEditor extends SolarScreen {
     private _lineX = NaN;
     private _lineY = NaN;
     private readonly _wheel = new HotbarScroll();
-    constructor(game: WebMC, previous: GUI, private readonly _mods: (target?: string) => void,
+    constructor(game: GameSession, previous: GUI, private readonly _mods: (target?: string) => void,
         private readonly _key: string, private readonly _first?: Widget) {
         super(game, previous);
     }

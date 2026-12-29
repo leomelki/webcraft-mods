@@ -1,5 +1,5 @@
-import type LocalPlayer from "/js/mc/entities/player/modern/LocalPlayer";
 import { test } from "webcraft/test";
+import type { LocalPlayer } from "webcraft/game";
 import { blur, frost, gui, heads, overlay, strength, tab, tabSize, zoom } from "../src/client/visuals/extra";
 
 test("the GUI scale follows the game scale and restores it", async t => {
@@ -59,8 +59,8 @@ test("menu blur styles the pause background and preserves accessibility settings
     try {
         strength.set(7);
         blur.enabled.set(true);
-        game.showMainMenu();
-        t.equal(game["_menuBackground"].style.backdropFilter, "blur(7px)", "the pause background uses the custom radius");
+        game.menus.openPause();
+        t.equal(game.menus["_backdrop"].style.backdropFilter, "blur(7px)", "the pause background uses the custom radius");
         t.equal(game.configuration.options.menuBlur, before, "the game option stays unchanged");
     } finally {
         await t.close();

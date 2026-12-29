@@ -1,8 +1,5 @@
-﻿import type WebMC from "/js/mc/WebMC";
-import Slot from "/js/mc/client/inventories/PlayerInventorySlot";
-import type ComponentItemStack from "/js/mc/client/items/modern/ComponentItemStack";
-import HudStatusEffects from "/js/mc/renderer/overlay/HudStatusEffects";
 import { Mixin, Priority, type HudTools } from "webcraft";
+import { HudStatusEffects, PlayerInventorySlot as Slot, type GameSession, type ModernItemStack } from "webcraft/game";
 import { feature, type Feature } from "../core/feature";
 import { appearance } from "../core/readout";
 import { Widget } from "../core/widget";
@@ -13,7 +10,7 @@ import { effectTimers } from "./timers";
 const effects = feature("effects");
 const hide = effects.setting("hide", { label: "Hide Modern Icons", default: true });
 effectTimers(effects, (game, add) => {
-    const icons = game.rules.statusEffectHud.icons;
+    const icons = game.rules.presentation.hud.statusEffects.icons;
     for (const [id, effect] of game.player.activeEffects) {
         const icon = icons[id];
         if (!icon || !effect.duration) continue;
@@ -53,14 +50,14 @@ function equipmentCell(ui: HudTools) {
     const text = ui.text("", { size: 8, color: HUD_TEXT, shadow: true, layout: { x: 26, pivotX: 1, y: 5 } });
     const cell = ui.group([icon, text],
         { visible: false, layout: { width: 46, height: 18 } });
-    let last: ComponentItemStack, wear = -1, painted = -1;
-    return { cell, show(stack: ComponentItemStack, index: number) {
+    let last: ModernItemStack, wear = -1, painted = -1;
+    return { cell, show(stack: ModernItemStack, index: number) {
         if (!stack) { cell.visible = false; last = undefined; return; }
         const row = facing.value === "horizontal";
         const x = row ? index * 29 : 0, y = row ? 0 : index * 19;
         if (cell.layout.y !== y || cell.layout.x !== x) cell.setLayout({ x, y });
         cell.visible = true;
-        const remaining = stack.durability ? stack.durability - stack.data : -1;
+        const remaining = stack.durability ? stack.durability - stack.wear : -1;
         if (painted === revision && last === stack && remaining === wear) return;
         if (last !== stack || remaining !== wear) { icon.set(stack); last = stack; }
         const percent = remaining < 0 ? -1 : Math.ceil(remaining * 100 / stack.durability);
@@ -84,7 +81,7 @@ new Widget(gear, { ax: 1, ay: 1, x: -3, y: -3, scale: 1 }, ui => {
     let shown = 0;
     for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
-        const stack = !showSlots[i].value ? undefined : (slot === -1 ? inv.itemInHand : inv.getItem(slot)) as ComponentItemStack;
+        const stack = !showSlots[i].value ? undefined : (slot === -1 ? inv.itemInHand : inv.getItem(slot)) as ModernItemStack;
         cells[i].show(stack, shown);
         if (stack) shown++;
     }
@@ -100,9 +97,9 @@ export const choice = item.setting("item", { label: "Item ID", default: "diamond
 const totems = feature("totems");
 const arrows = feature("arrows");
 const potions = feature("potions");
-let lastInventory: WebMC["player"]["inventory"], tick = -1, selected = "", id = "", label = "";
+let lastInventory: GameSession["player"]["inventory"], tick = -1, selected = "", id = "", label = "";
 export const counts = { item: 0, totems: 0, arrows: 0, potions: 0 };
-function scan(game: WebMC) {
+function scan(game: GameSession) {
     const inv = game.player.inventory;
     if (tick === game.ticks && lastInventory === inv) return;
     lastInventory = inv;
@@ -115,7 +112,7 @@ function scan(game: WebMC) {
         label = title(id);
     }
     for (let i = Slot.HEAD; i <= Slot.OFF_HAND; i++) {
-        const stack = inv.getItem(i) as ComponentItemStack;
+        const stack = inv.getItem(i) as ModernItemStack;
         if (!stack) continue;
         const name = stack.itemName;
         if (item.on && name === id) counts.item += stack.amount;

@@ -1,4 +1,3 @@
-import type InGameHud from "/js/mc/renderer/overlay/InGameHud";
 import { type HudNode, HudScreen, type HudTools } from "webcraft";
 import { type Color, theme } from "../core/theme";
 import { arrange, widgets } from "../core/widget";
@@ -49,7 +48,7 @@ export abstract class SolarScreen extends HudScreen {
     protected entered(_fresh: boolean): void {}
     // With a captured pointer the browser keeps Escape for itself, and the game would show its pause menu instead of going back.
     override keepsPointerLock() { return false; }
-    override attachHud(hud: InGameHud) {
+    override attachHud(hud: HudTools["hud"]) {
         super.attachHud(hud);
         hud?.input.setVirtualCursor(false);
     }

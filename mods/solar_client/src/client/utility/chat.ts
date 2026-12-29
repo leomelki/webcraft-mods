@@ -1,9 +1,6 @@
-import type WebMC from "/js/mc/WebMC";
-import ChatHistory, { CHAT_HISTORY_LIMIT, type ChatMessage, type ChatTextRun } from "/js/mc/client/chat/ChatHistory";
-import HudChat from "/js/mc/renderer/overlay/HudChat";
-import type { HudPlacedGlyph } from "/js/mc/renderer/hud/HudFont";
 import { mask, alias } from "./alias";
 import { Local, Mixin, WrapValue } from "webcraft";
+import { CHAT_HISTORY_LIMIT, ChatHistory, HudChat, type ChatMessage, type ChatTextRun, type GameSession, type HudPlacedGlyph } from "webcraft/game";
 import { feature } from "../core/feature";
 import { ACCENT } from "../core/theme";
 
@@ -12,7 +9,7 @@ const stamps = chat.setting("time", { label: "Local timestamps", default: true }
 const join = chat.setting("join", { label: "Group consecutive repeats", default: true });
 const longer = chat.setting("longer", { label: "Keep up to 500 messages", default: true });
 export { mask } from "./alias";
-let session: WebMC | undefined, stop: (() => void) | undefined;
+let session: GameSession | undefined, stop: (() => void) | undefined;
 const overflow: ChatMessage[] = [];
 let folded = new WeakSet<ChatMessage>();
 let counts = new WeakMap<ChatMessage, number>();
@@ -71,7 +68,7 @@ function setup() {
         present(message, history.newest(1));
     });
 }
-export function connectChat(game: WebMC | undefined) {
+export function connectChat(game: GameSession | undefined) {
     session = game;
     overflow.length = 0;
     setup();

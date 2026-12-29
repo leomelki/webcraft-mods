@@ -1,8 +1,7 @@
 // Narrow pages stack the controls below their labels.
-import type { KeyBind } from "/js/mc/mods/Keys";
-import { keys } from "/js/mc/mods/Registry";
 import type { ChoiceOptions, ColorOptions, ListOptions, NumberOptions, TextOptions } from "/js/mc/mods/Settings";
-import { type HudNode, type HudTools, rgba, type Setting } from "webcraft";
+import { type HudNode, type HudTools, type KeyBind, keyName, rgba, type Setting } from "webcraft";
+import { labelOf } from "../core/keys";
 import { theme } from "../core/theme";
 import type { Color } from "../core/theme";
 import type { Brush } from "./Brush";
@@ -404,23 +403,23 @@ export function keyControl(page: Page, key: KeyBind): HudNode {
     const row = brush.draw(width, height, () => {
         drawField(brush, width, height, waiting);
         if (waiting || over.value) brush.round(0, 0, width, height, shape.controlRadius, waiting ? colors.chosen : faded(colors.hover, over.value));
-        brush.text(brush.fit(waiting ? "Press a key" : key.label, width - 10), width / 2, (height - fonts.textSize) / 2, { align: "center", color: waiting ? colors.text : colors.accent });
+        brush.text(brush.fit(waiting ? "Press a key" : keyName(ui.game, key), width - 10), width / 2, (height - fonts.textSize) / 2, { align: "center", color: waiting ? colors.text : colors.accent });
     });
     const over = hovered(ui, row), shared = help(page, "Something else uses this key too.");
-    const compactKey = compact ? inlineRow(page, key.options.label, undefined, row, {
-        get changed() { return !waiting && key.code !== key.options.default; },
+    const compactKey = compact ? inlineRow(page, labelOf(key), undefined, row, {
+        get changed() { return !waiting && key.changed; },
         reset() {
-            key.rebind(key.options.default);
+            key.reset();
             check();
         }
     }) : undefined;
-    const made = compactKey?.made ?? block(page, key.options.label).made;
+    const made = compactKey?.made ?? block(page, labelOf(key)).made;
     if (!compact) made.add(row);
     made.add(shared);
     const line = Number(made.layout.height);
     if (compact) shared.setLayout({ y: line + 1 });
     const check = () => {
-        shared.visible = keys.some(other => other !== key && other.code === key.code);
+        shared.visible = ui.game.input.conflicts(key).length > 0;
         if (compact) {
             made.setLayout({ height: line + (shared.visible ? shared.prepareText(page.width).height + 1 : 0) });
             compactKey.refresh();
@@ -434,7 +433,7 @@ export function keyControl(page: Page, key: KeyBind): HudNode {
         click() {
             page.nextKey(code => {
                 waiting = false;
-                if (code) key.rebind(code);
+                if (code) key.binding = code;
                 check();
             });
             waiting = true;

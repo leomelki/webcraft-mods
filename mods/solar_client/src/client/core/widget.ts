@@ -1,5 +1,5 @@
-import type WebMC from "/js/mc/WebMC";
 import { mod, type HudEntry, type HudNode, type HudTools } from "webcraft";
+import type { GameSession } from "webcraft/game";
 import type { Feature } from "./feature";
 import { HudLayout, type LayoutSlot, type Place } from "./layout";
 import { on } from "./moments";
@@ -47,8 +47,8 @@ export function restoreLayout(value: unknown) {
 }
 
 type Updates = {
-    tick?(node: HudNode, game: WebMC): void;
-    frame?(node: HudNode, game: WebMC, now: number): void;
+    tick?(node: HudNode, game: GameSession): void;
+    frame?(node: HudNode, game: GameSession, now: number): void;
 };
 
 /** Connect one HUD registration to its saved anchor and automatic layout slot. */

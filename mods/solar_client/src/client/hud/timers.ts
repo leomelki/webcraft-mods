@@ -1,5 +1,5 @@
-import type WebMC from "/js/mc/WebMC";
 import type { HudDrawing, HudTools } from "webcraft";
+import type { GameSession } from "webcraft/game";
 import type { Feature } from "../core/feature";
 import { HUD_BACKGROUND, ACCENT, HUD_TEXT } from "../core/theme";
 import { appearance } from "../core/readout";
@@ -9,7 +9,7 @@ import { elapsed, title } from "./format";
 const levels = ["", "", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"];
 type Add = (id: string, seconds: number, level: number) => void;
 
-export function effectTimers(feature: Feature, collect: (game: WebMC, add: Add) => void) {
+export function effectTimers(feature: Feature, collect: (game: GameSession, add: Add) => void) {
     const icons = feature.setting("icons", { label: "Show Icons", default: true });
     const compact = feature.setting("compact", { label: "Compact", default: false });
     const roman = feature.setting("roman", { label: "Roman Numerals", default: true });
@@ -79,7 +79,7 @@ const arc = Array.from({ length: segments + 1 }, (_, i) => {
     return { x: 20 + 17 * Math.sin(angle), y: 20 - 17 * Math.cos(angle) };
 });
 type AddItem = (name: string, remaining: number, duration: number) => void;
-export function cooldownTimers(feature: Feature, collect: (game: WebMC, add: AddItem) => void) {
+export function cooldownTimers(feature: Feature, collect: (game: GameSession, add: AddItem) => void) {
     const mode = feature.setting("mode", { label: "Display Mode", default: "ring", choices: { ring: "Circle", text: "Text" } });
     const rows: { id: string; label: string; time: string; ticks: number; sweep: number; icon: ReturnType<HudTools["item"]> }[] = [];
     let count = 0, dirty = false, width = 0, height = 0, tools: HudTools, paint: HudDrawing;

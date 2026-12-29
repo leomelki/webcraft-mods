@@ -1,5 +1,6 @@
 import { button, mod, type ConfigPage, type KeyBind, type Setting } from "webcraft";
 import type { SettingOptions } from "/js/mc/mods/Settings";
+import { UNBOUND } from "./keys";
 import { catalog, type FeatureId, type FeatureOptions } from "./catalog";
 
 /** One part of Solar Client, with its own switch and page of settings. */
@@ -12,10 +13,9 @@ export class Feature {
     constructor(readonly id: string, readonly options: FeatureOptions) {
         this.page = mod.page(id, { label: options.label, description: options.description });
         this.enabled = this.page.setting(id + "_on", { label: "Enabled", default: options.on ?? false });
-        // A nonempty sentinel cannot match the empty code sent by some input devices.
         this.toggle = mod.key("toggle_" + id, {
-            label: "Toggle " + options.label, default: "Unbound",
-            onPress: game => { if (!game.currentMenu) this.enabled.set(!this.on); }
+            label: "Toggle " + options.label, default: UNBOUND,
+            onPress: () => { this.enabled.set(!this.on); }
         });
     }
 

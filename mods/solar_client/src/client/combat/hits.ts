@@ -1,8 +1,7 @@
-import EntityInteraction from "/js/mc/client/interaction/EntityInteraction";
-import PlayProtocol from "/js/mc/network/protocol/modern/PlayProtocol";
-import PacketDataReader from "/js/mc/network/protocol/shared/PacketDataReader";
 import { whileOn } from "../core/moments";
 import { Mixin, Priority } from "webcraft";
+import { EntityInteraction } from "webcraft/game";
+import { type PacketInDamageEvent, Received } from "webcraft/packets";
 import { feature } from "../core/feature";
 import { readout } from "../core/readout";
 import { cached } from "../hud/format";
@@ -50,36 +49,22 @@ class Swing extends EntityInteraction {
     }
 }
 
-// The normal decoder discards the damage source. Inspect only this event
-// through a separate cursor, after the game has accepted the packet.
-type Decoder = Parameters<PlayProtocol["bindMessage"]>[1];
 @Mixin
-@Priority("limit_arguments")
-class Damage extends PlayProtocol {
-    override bindMessage(name: string, decode: Decoder) {
-        const original = decode;
-        if (name === "damage_event") decode = reader => {
-            if (!(combo.on || distance.on || stats.on)) return original(reader);
-            const start = reader.index;
-            const message = original(reader);
-            if (message.kind !== "damage") return message;
-            if (message.id === playerId) hits = 0;
-            if (target !== message.id || performance.now() - sent > 1000) return message;
-            const copy = new PacketDataReader(reader.view.buffer, reader.view.byteOffset + start, reader.index - start);
-            copy.readVarint(); // victim
-            copy.readVarint(); // damage type
-            const cause = copy.readVarint() - 1, direct = copy.readVarint() - 1;
-            if (cause === playerId && direct === playerId) {
-                target = -1;
-                const now = performance.now();
-                if (stats.on) landed++;
-                if (combo.on) hits = now - confirmed < 3000 ? hits + 1 : 1;
-                if (distance.on) lastHit = reach;
-                confirmed = now;
-            }
-            return message;
-        };
-        super.bindMessage(name, decode);
+@Priority("watch")
+class Damage extends Received {
+    override damageEvent(packet: PacketInDamageEvent) {
+        super.damageEvent(packet);
+        if (!(combo.on || distance.on || stats.on)) return;
+        if (packet.entityId === playerId) hits = 0;
+        const now = performance.now();
+        if (target !== packet.entityId || now - sent > 1000) return;
+        // Both name an entity by its number plus one. An arrow of the player has another source.
+        if (packet.cause !== playerId + 1 || packet.source !== playerId + 1) return;
+        target = -1;
+        if (stats.on) landed++;
+        if (combo.on) hits = now - confirmed < 3000 ? hits + 1 : 1;
+        if (distance.on) lastHit = reach;
+        confirmed = now;
     }
 }
 const streak = cached(n => n ? n + " Combo" : "No Combo");
